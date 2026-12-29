@@ -194,10 +194,7 @@ Verify.MouseButton1Click:Connect(function()
         Status.Text = "KEY INVÁLIDA!"
     end
 end)
-        Status.Text = "KEY INVALIDA!"
-        Status.TextColor3 = Color3.fromRGB(255,50,50)
-    end
-end)
+        
 
 Float.MouseButton1Click:Connect(function()
     Main.Visible = not Main.Visible
