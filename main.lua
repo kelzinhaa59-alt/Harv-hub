@@ -1,229 +1,390 @@
 
-local HttpService = game:GetService("HttpService")
+-- HARV HUB V3.0 | MURDER MYSTERY 2
+-- Sistema de key + painel + configurações salvas
+
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
+local Analytics = game:GetService("RbxAnalyticsService")
+local StarterGui = game:GetService("StarterGui")
 
+local Player = Players.LocalPlayer
+
+-- MM2
+if game.PlaceId ~= 142823291 then
+    warn("HARV HUB: Entre no Murder Mystery 2!")
+    return
+end
+
+-- SUPABASE
 local SUPABASE_URL = "https://ulgwrvydgjrctwrqqdkn.supabase.co"
 local SUPABASE_KEY = "sb_publishable_m_JfUxksdvDARaed6fSlwA_pAWLD8kB"
 
-local player = Players.LocalPlayer
-
-local function getDeviceId()
-    return game:GetService("RbxAnalyticsService"):GetClientId()
+local function DeviceId()
+    local success, result = pcall(function()
+        return Analytics:GetClientId()
+    end)
+    return success and result or "UNKNOWN"
 end
+
+-- CONFIGURAÇÕES
+local Config = {
+    Theme = "Red",
+    Transparency = 0,
+    Notifications = true
+}
+
+local CONFIG_FILE = "HarvHub_Config.json"
+
+local function SaveConfig()
+    if writefile then
+        pcall(function()
+            writefile(CONFIG_FILE, HttpService:JSONEncode(Config))
+        end)
+    end
+end
+
+local function LoadConfig()
+    if isfile and readfile then
+        pcall(function()
+            if isfile(CONFIG_FILE) then
+                local data = HttpService:JSONDecode(readfile(CONFIG_FILE))
+                for k, v in pairs(data) do
+                    if Config[k] ~= nil then
+                        Config[k] = v
+                    end
+                end
+            end
+        end)
+    end
+end
+
+LoadConfig()
+
+local function Notify(message)
+    if Config.Notifications then
+        pcall(function()
+            StarterGui:SetCore("SendNotification", {
+                Title = "HARV HUB",
+                Text = message,
+                Duration = 3
+            })
+        end)
+    end
+end
+
+-- INTERFACE
+local GUI = Instance.new("ScreenGui")
+GUI.Name = "HARV_HUB"
+GUI.ResetOnSpawn = false
 
 local parent
 pcall(function()
     parent = gethui()
 end)
 
-if not parent then
-    parent = player:WaitForChild("PlayerGui")
+GUI.Parent = parent or Player:WaitForChild("PlayerGui")
+
+local function Create(class, properties, parentObject)
+    local obj = Instance.new(class)
+    for k, v in pairs(properties) do
+        obj[k] = v
+    end
+    obj.Parent = parentObject
+    return obj
 end
 
-local old = parent:FindFirstChild("HARV_HUB")
-if old then old:Destroy() end
-
-local gui = Instance.new("ScreenGui")
-gui.Name = "HARV_HUB"
-gui.ResetOnSpawn = false
-gui.Parent = parent
-
-local function corner(obj, radius)
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, radius)
-    c.Parent = obj
+local function ThemeColor()
+    if Config.Theme == "Blue" then
+        return Color3.fromRGB(35, 110, 255)
+    elseif Config.Theme == "Purple" then
+        return Color3.fromRGB(145, 65, 255)
+    end
+    return Color3.fromRGB(220, 35, 55)
 end
 
-local function label(parent, text, size, pos, color)
-    local l = Instance.new("TextLabel")
-    l.Size = size
-    l.Position = pos
-    l.BackgroundTransparency = 1
-    l.Text = text
-    l.TextColor3 = color
-    l.TextSize = 15
-    l.Font = Enum.Font.GothamBold
-    l.Parent = parent
-    return l
+local function Round(obj)
+    Create("UICorner", {
+        CornerRadius = UDim.new(0, 10)
+    }, obj)
 end
 
--- LOGIN
-local Login = Instance.new("Frame")
-Login.Size = UDim2.fromOffset(290, 190)
-Login.Position = UDim2.new(0.5, -145, 0.5, -95)
-Login.BackgroundColor3 = Color3.fromRGB(15,15,15)
-Login.Active = true
-Login.Parent = gui
-corner(Login, 12)
+local function Draggable(obj)
+    local dragging = false
+    local dragStart, startPos
 
-local border = Instance.new("UIStroke")
-border.Color = Color3.fromRGB(210,25,25)
-border.Thickness = 2
-border.Parent = Login
-
-label(Login, "HARV HUB", UDim2.new(1,0,0,40),
-    UDim2.new(0,0,0,8), Color3.fromRGB(255,35,35))
-
-local Input = Instance.new("TextBox")
-Input.Size = UDim2.new(1,-30,0,38)
-Input.Position = UDim2.new(0,15,0,58)
-Input.BackgroundColor3 = Color3.fromRGB(35,35,35)
-Input.PlaceholderText = "Digite sua key..."
-Input.Text = ""
-Input.TextColor3 = Color3.new(1,1,1)
-Input.PlaceholderColor3 = Color3.fromRGB(160,160,160)
-Input.Font = Enum.Font.Gotham
-Input.TextSize = 14
-Input.Parent = Login
-corner(Input, 7)
-
-local Verify = Instance.new("TextButton")
-Verify.Size = UDim2.new(1,-30,0,36)
-Verify.Position = UDim2.new(0,15,0,108)
-Verify.BackgroundColor3 = Color3.fromRGB(170,20,20)
-Verify.Text = "VERIFICAR KEY"
-Verify.TextColor3 = Color3.new(1,1,1)
-Verify.Font = Enum.Font.GothamBold
-Verify.TextSize = 14
-Verify.Parent = Login
-corner(Verify, 7)
-
-local Status = label(Login, "Aguardando key...",
-    UDim2.new(1,-20,0,22), UDim2.new(0,10,0,153),
-    Color3.fromRGB(200,200,200))
-
--- PAINEL PRINCIPAL
-local Main = Instance.new("Frame")
-Main.Size = UDim2.fromOffset(300,230)
-Main.Position = UDim2.new(0.5,-150,0.5,-115)
-Main.BackgroundColor3 = Color3.fromRGB(13,13,13)
-Main.Visible = false
-Main.Active = true
-Main.Parent = gui
-corner(Main,12)
-
-local mainStroke = Instance.new("UIStroke")
-mainStroke.Color = Color3.fromRGB(190,20,20)
-mainStroke.Thickness = 2
-mainStroke.Parent = Main
-
-label(Main,"HARV HUB",UDim2.new(1,0,0,50),
-    UDim2.new(0,0,0,10),Color3.fromRGB(255,40,40))
-
-label(Main,"Bem-vindo ao HARV HUB!",
-    UDim2.new(1,0,0,50),UDim2.new(0,0,0,80),
-    Color3.fromRGB(255,255,255))
-
-label(Main,"KEY DEMO | V1.0",
-    UDim2.new(1,0,0,25),UDim2.new(0,0,1,-35),
-    Color3.fromRGB(220,35,35))
-
--- BOTÃO FLUTUANTE
-local Float = Instance.new("TextButton")
-Float.Size = UDim2.fromOffset(55,55)
-Float.Position = UDim2.new(0,20,0.45,0)
-Float.BackgroundColor3 = Color3.fromRGB(18,18,18)
-Float.Text = "H"
-Float.TextColor3 = Color3.fromRGB(255,40,40)
-Float.TextSize = 28
-Float.Font = Enum.Font.GothamBold
-Float.Visible = false
-Float.Active = true
-Float.Parent = gui
-corner(Float,100)
-
-local floatStroke = Instance.new("UIStroke")
-floatStroke.Color = Color3.fromRGB(220,25,25)
-floatStroke.Thickness = 2
-floatStroke.Parent = Float
-
--- MOVIMENTAÇÃO
-local function makeDraggable(obj, onTap)
-    local dragInput
-    local dragStart
-    local startPos
-    local moved = false
-
-    UIS.InputBegan:Connect(function(input)
-        if not obj.Visible then return end
-
-        local isTouch = input.UserInputType == Enum.UserInputType.Touch
-        local isMouse = input.UserInputType == Enum.UserInputType.MouseButton1
-
-        if not isTouch and not isMouse then return end
-
-        local pos = input.Position
-        local absolute = obj.AbsolutePosition
-        local size = obj.AbsoluteSize
-
-        if pos.X >= absolute.X and pos.X <= absolute.X + size.X
-        and pos.Y >= absolute.Y and pos.Y <= absolute.Y + size.Y then
-            dragInput = input
-            dragStart = pos
+    obj.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
             startPos = obj.Position
-            moved = false
+
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
         end
     end)
 
     UIS.InputChanged:Connect(function(input)
-        if not dragInput then return end
-
-        if input == dragInput
-        or input.UserInputType == Enum.UserInputType.MouseMovement then
+        if dragging and (
+            input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch
+        ) then
             local delta = input.Position - dragStart
-
-            if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
-                moved = true
-            end
-
             obj.Position = UDim2.new(
-                startPos.X.Scale, startPos.X.Offset + delta.X,
-                startPos.Y.Scale, startPos.Y.Offset + delta.Y
+                startPos.X.Scale,
+                startPos.X.Offset + delta.X,
+                startPos.Y.Scale,
+                startPos.Y.Offset + delta.Y
             )
-        end
-    end)
-
-    UIS.InputEnded:Connect(function(input)
-        if not dragInput then return end
-
-        local isTouchEnd = input == dragInput
-        local isMouseEnd =
-            dragInput.UserInputType == Enum.UserInputType.MouseButton1
-            and input.UserInputType == Enum.UserInputType.MouseButton1
-
-        if isTouchEnd or isMouseEnd then
-            if not moved and onTap then
-                onTap()
-            end
-
-            dragInput = nil
-            dragStart = nil
-            startPos = nil
         end
     end)
 end
 
-makeDraggable(Login)
-makeDraggable(Main)
+-- PAINEL DE LOGIN
+local Login = Create("Frame", {
+    Size = UDim2.fromOffset(290, 190),
+    Position = UDim2.new(0.5, -145, 0.5, -95),
+    BackgroundColor3 = Color3.fromRGB(15, 15, 20),
+    BackgroundTransparency = Config.Transparency,
+    BorderSizePixel = 0
+}, GUI)
 
-makeDraggable(Float, function()
-    Main.Visible = not Main.Visible
+Round(Login)
+Draggable(Login)
+
+Create("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 45),
+    BackgroundTransparency = 1,
+    Text = "HARV HUB",
+    TextColor3 = ThemeColor(),
+    TextSize = 25,
+    Font = Enum.Font.GothamBold
+}, Login)
+
+local KeyBox = Create("TextBox", {
+    Size = UDim2.new(1, -30, 0, 38),
+    Position = UDim2.fromOffset(15, 60),
+    BackgroundColor3 = Color3.fromRGB(30, 30, 38),
+    TextColor3 = Color3.new(1, 1, 1),
+    PlaceholderText = "Digite sua key...",
+    PlaceholderColor3 = Color3.fromRGB(150, 150, 150),
+    Text = "",
+    TextSize = 14,
+    Font = Enum.Font.Gotham,
+    ClearTextOnFocus = false
+}, Login)
+
+Round(KeyBox)
+
+local Verify = Create("TextButton", {
+    Size = UDim2.new(1, -30, 0, 38),
+    Position = UDim2.fromOffset(15, 110),
+    BackgroundColor3 = ThemeColor(),
+    Text = "VERIFICAR KEY",
+    TextColor3 = Color3.new(1, 1, 1),
+    TextSize = 14,
+    Font = Enum.Font.GothamBold
+}, Login)
+
+Round(Verify)
+
+local Status = Create("TextLabel", {
+    Size = UDim2.new(1, -20, 0, 25),
+    Position = UDim2.fromOffset(10, 155),
+    BackgroundTransparency = 1,
+    Text = "Aguardando key...",
+    TextColor3 = Color3.fromRGB(180, 180, 180),
+    TextSize = 12,
+    Font = Enum.Font.Gotham
+}, Login)
+
+-- PAINEL PRINCIPAL
+local Main = Create("Frame", {
+    Size = UDim2.fromOffset(300, 260),
+    Position = UDim2.new(0.5, -150, 0.5, -130),
+    BackgroundColor3 = Color3.fromRGB(15, 15, 20),
+    BackgroundTransparency = Config.Transparency,
+    BorderSizePixel = 0,
+    Visible = false
+}, GUI)
+
+Round(Main)
+Draggable(Main)
+
+Create("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 45),
+    BackgroundTransparency = 1,
+    Text = "HARV HUB | MM2",
+    TextColor3 = ThemeColor(),
+    TextSize = 19,
+    Font = Enum.Font.GothamBold
+}, Main)
+
+local function MakeButton(text, y, callback)
+    local button = Create("TextButton", {
+        Size = UDim2.new(1, -30, 0, 35),
+        Position = UDim2.fromOffset(15, y),
+        BackgroundColor3 = Color3.fromRGB(35, 35, 45),
+        Text = text,
+        TextColor3 = Color3.new(1, 1, 1),
+        TextSize = 13,
+        Font = Enum.Font.GothamBold
+    }, Main)
+
+    Round(button)
+    button.MouseButton1Click:Connect(callback)
+    return button
+end
+
+local themeButton
+local transparencyButton
+local notificationButton
+
+themeButton = MakeButton("Tema: " .. Config.Theme, 55, function()
+    if Config.Theme == "Red" then
+        Config.Theme = "Blue"
+    elseif Config.Theme == "Blue" then
+        Config.Theme = "Purple"
+    else
+        Config.Theme = "Red"
+    end
+
+    themeButton.Text = "Tema: " .. Config.Theme
+    themeButton.BackgroundColor3 = ThemeColor()
+    SaveConfig()
+    Notify("Tema atualizado!")
 end)
 
--- VERIFICAR KEY
-Verify.MouseButton1Click:Connect(function()
-    local requestFunction =
-        request or http_request or
-        (syn and syn.request)
+transparencyButton = MakeButton(
+    "Transparência: " .. Config.Transparency,
+    100,
+    function()
+        if Config.Transparency == 0 then
+            Config.Transparency = 0.25
+        elseif Config.Transparency == 0.25 then
+            Config.Transparency = 0.5
+        else
+            Config.Transparency = 0
+        end
 
-    if not requestFunction then
-        Status.Text = "Executor sem suporte HTTP!"
+        Main.BackgroundTransparency = Config.Transparency
+        Login.BackgroundTransparency = Config.Transparency
+
+        transparencyButton.Text =
+            "Transparência: " .. Config.Transparency
+
+        SaveConfig()
+    end
+)
+
+notificationButton = MakeButton(
+    "Notificações: " .. (Config.Notifications and "ON" or "OFF"),
+    145,
+    function()
+        Config.Notifications = not Config.Notifications
+
+        notificationButton.Text =
+            "Notificações: " ..
+            (Config.Notifications and "ON" or "OFF")
+
+        SaveConfig()
+        Notify("Configuração atualizada!")
+    end
+)
+
+MakeButton("Salvar configurações", 190, function()
+    SaveConfig()
+    Notify("Configurações salvas!")
+end)
+
+-- BOTÃO FLUTUANTE H
+local Float = Create("TextButton", {
+    Size = UDim2.fromOffset(55, 55),
+    Position = UDim2.new(0, 20, 0.5, -27),
+    BackgroundColor3 = ThemeColor(),
+    Text = "H",
+    TextColor3 = Color3.new(1, 1, 1),
+    TextSize = 25,
+    Font = Enum.Font.GothamBold,
+    BorderSizePixel = 0
+}, GUI)
+
+Round(Float)
+
+local moved = false
+local startPosition
+
+Float.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        moved = false
+        startPosition = input.Position
+    end
+end)
+
+Float.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement
+    or input.UserInputType == Enum.UserInputType.Touch then
+        local connection
+        connection = UIS.InputChanged:Connect(function(changed)
+            if changed == input then
+                local delta = changed.Position - startPosition
+                if delta.Magnitude > 8 then
+                    moved = true
+                    Float.Position = UDim2.new(
+                        Float.Position.X.Scale,
+                        Float.Position.X.Offset + delta.X,
+                        Float.Position.Y.Scale,
+                        Float.Position.Y.Offset + delta.Y
+                    )
+                    startPosition = changed.Position
+                end
+            end
+        end)
+
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                connection:Disconnect()
+            end
+        end)
+    end
+end)
+
+Float.Activated:Connect(function()
+    if not moved then
+        Main.Visible = not Main.Visible
+    end
+end)
+
+-- VALIDAÇÃO DA KEY
+local busy = false
+
+Verify.MouseButton1Click:Connect(function()
+    if busy then return end
+
+    local key = KeyBox.Text
+    if key == "" then
+        Status.Text = "Digite sua key!"
         return
     end
 
-    Status.Text = "Verificando key..."
-    Verify.Active = false
+    busy = true
+    Status.Text = "Verificando..."
+
+    local requestFunction =
+        (syn and syn.request) or
+        http_request or
+        request
+
+    if not requestFunction then
+        Status.Text = "Executor sem suporte HTTP."
+        busy = false
+        return
+    end
 
     local success, response = pcall(function()
         return requestFunction({
@@ -235,38 +396,35 @@ Verify.MouseButton1Click:Connect(function()
                 ["Content-Type"] = "application/json"
             },
             Body = HttpService:JSONEncode({
-                p_key_code = Input.Text,
-                p_device_id = getDeviceId()
+                p_key_code = key,
+                p_device_id = DeviceId()
             })
         })
     end)
 
-    Verify.Active = true
-
-    if not success then
-        Status.Text = "Erro de conexão!"
-        warn(response)
+    if not success or not response then
+        Status.Text = "Erro de conexão."
+        busy = false
         return
     end
 
-    local result
+    local decoded
     pcall(function()
-        result = HttpService:JSONDecode(response.Body)
+        decoded = HttpService:JSONDecode(response.Body)
     end)
 
-    if result == "OK" then
-        Status.Text = "KEY ACEITA!"
-        Status.TextColor3 = Color3.fromRGB(50,255,100)
-        task.wait(0.5)
+    if decoded == "OK" then
+        Status.Text = "Key aprovada!"
         Login.Visible = false
-        Float.Visible = true
-
-    elseif result == "DEVICE_USED" then
-        Status.Text = "KEY JÁ UTILIZADA!"
-
+        Main.Visible = true
+        Notify("Bem-vindo ao HARV HUB!")
+    elseif decoded == "DEVICE_USED" then
+        Status.Text = "Key vinculada a outro dispositivo."
     else
-        Status.Text = "KEY INVÁLIDA!"
+        Status.Text = "Key inválida!"
     end
+
+    busy = false
 end)
 
-print("HARV HUB carregado!")
+print("HARV HUB V3.0 carregado!")
