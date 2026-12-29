@@ -132,7 +132,43 @@ Float.Font = Enum.Font.GothamBold
 Float.Visible = false
 Float.Parent = gui
 corner(Float,100)
+local function makeDraggable(obj)
+    local dragging = false
+    local dragStart, startPos
 
+    obj.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            dragStart = input.Position
+            startPos = obj.Position
+        end
+    end)
+
+    UIS.InputChanged:Connect(function(input)
+        if dragging and (
+            input.UserInputType == Enum.UserInputType.Touch
+            or input.UserInputType == Enum.UserInputType.MouseMovement
+        ) then
+            local delta = input.Position - dragStart
+            obj.Position = UDim2.new(
+                startPos.X.Scale, startPos.X.Offset + delta.X,
+                startPos.Y.Scale, startPos.Y.Offset + delta.Y
+            )
+        end
+    end)
+
+    UIS.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
+        end
+    end)
+end
+
+makeDraggable(Login)
+makeDraggable(Main)
+makeDraggable(Float)
 local floatStroke = Instance.new("UIStroke")
 floatStroke.Color = Color3.fromRGB(220,25,25)
 floatStroke.Thickness = 2
