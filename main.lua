@@ -1,174 +1,150 @@
 
--- HARV HUB | Interface v1.0
--- Interface visual para Arceus X Neo
+-- HARV HUB | KEY SYSTEM DEMO
+-- Validação local demonstrativa
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
-
 local player = Players.LocalPlayer
 
--- Evitar interfaces duplicadas
-local guiParent
+local DEMO_KEY = "HARV-123"
 
+local parent
 pcall(function()
-    guiParent = gethui()
+    parent = gethui()
 end)
-
-if not guiParent then
-    guiParent = player:WaitForChild("PlayerGui")
+if not parent then
+    parent = player:WaitForChild("PlayerGui")
 end
 
-local old = guiParent:FindFirstChild("HARV_HUB")
-if old then
-    old:Destroy()
+local old = parent:FindFirstChild("HARV_HUB")
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "HARV_HUB"
+gui.ResetOnSpawn = false
+gui.Parent = parent
+
+local function corner(obj, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius)
+    c.Parent = obj
 end
 
--- ScreenGui
-local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "HARV_HUB"
-ScreenGui.ResetOnSpawn = false
-ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-ScreenGui.Parent = guiParent
-
--- Função de arrastar
-local function makeDraggable(object, handle)
-    local dragging = false
-    local dragStart
-    local startPos
-
-    handle.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            dragStart = input.Position
-            startPos = object.Position
-        end
-    end)
-
-    UIS.InputChanged:Connect(function(input)
-        if dragging and (
-            input.UserInputType == Enum.UserInputType.MouseMovement
-            or input.UserInputType == Enum.UserInputType.Touch
-        ) then
-            local delta = input.Position - dragStart
-
-            object.Position = UDim2.new(
-                startPos.X.Scale,
-                startPos.X.Offset + delta.X,
-                startPos.Y.Scale,
-                startPos.Y.Offset + delta.Y
-            )
-        end
-    end)
-
-    UIS.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
-    end)
+local function label(parent, text, size, pos, color)
+    local l = Instance.new("TextLabel")
+    l.Size = size
+    l.Position = pos
+    l.BackgroundTransparency = 1
+    l.Text = text
+    l.TextColor3 = color
+    l.TextSize = 15
+    l.Font = Enum.Font.GothamBold
+    l.Parent = parent
+    return l
 end
 
--- Botão flutuante
-local Float = Instance.new("TextButton")
-Float.Name = "HARV_Button"
-Float.Size = UDim2.new(0, 55, 0, 55)
-Float.Position = UDim2.new(0, 20, 0.45, 0)
-Float.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
-Float.Text = "H"
-Float.TextColor3 = Color3.fromRGB(255, 40, 40)
-Float.TextSize = 28
-Float.Font = Enum.Font.GothamBold
-Float.Parent = ScreenGui
+-- Tela de key
+local Login = Instance.new("Frame")
+Login.Size = UDim2.fromOffset(290, 190)
+Login.Position = UDim2.new(0.5, -145, 0.5, -95)
+Login.BackgroundColor3 = Color3.fromRGB(15,15,15)
+Login.Parent = gui
+corner(Login, 12)
 
-Instance.new("UICorner", Float).CornerRadius = UDim.new(1, 0)
+local border = Instance.new("UIStroke")
+border.Color = Color3.fromRGB(210,25,25)
+border.Thickness = 2
+border.Parent = Login
 
-local floatStroke = Instance.new("UIStroke")
-floatStroke.Color = Color3.fromRGB(220, 25, 25)
-floatStroke.Thickness = 2
-floatStroke.Parent = Float
+label(Login, "HARV HUB", UDim2.new(1,0,0,40),
+    UDim2.new(0,0,0,8), Color3.fromRGB(255,35,35))
 
-makeDraggable(Float, Float)
+local Input = Instance.new("TextBox")
+Input.Size = UDim2.new(1,-30,0,38)
+Input.Position = UDim2.new(0,15,0,58)
+Input.BackgroundColor3 = Color3.fromRGB(35,35,35)
+Input.PlaceholderText = "Digite sua key..."
+Input.Text = ""
+Input.TextColor3 = Color3.new(1,1,1)
+Input.PlaceholderColor3 = Color3.fromRGB(160,160,160)
+Input.Font = Enum.Font.Gotham
+Input.TextSize = 14
+Input.Parent = Login
+corner(Input, 7)
+
+local Verify = Instance.new("TextButton")
+Verify.Size = UDim2.new(1,-30,0,36)
+Verify.Position = UDim2.new(0,15,0,108)
+Verify.BackgroundColor3 = Color3.fromRGB(170,20,20)
+Verify.Text = "VERIFICAR KEY"
+Verify.TextColor3 = Color3.new(1,1,1)
+Verify.Font = Enum.Font.GothamBold
+Verify.TextSize = 14
+Verify.Parent = Login
+corner(Verify, 7)
+
+local Status = label(Login, "Aguardando key...",
+    UDim2.new(1,-20,0,22), UDim2.new(0,10,0,153),
+    Color3.fromRGB(200,200,200))
 
 -- Painel principal
 local Main = Instance.new("Frame")
-Main.Name = "MainPanel"
-Main.Size = UDim2.new(0, 300, 0, 230)
-Main.Position = UDim2.new(0.5, -150, 0.5, -115)
-Main.BackgroundColor3 = Color3.fromRGB(13, 13, 13)
+Main.Size = UDim2.fromOffset(300,230)
+Main.Position = UDim2.new(0.5,-150,0.5,-115)
+Main.BackgroundColor3 = Color3.fromRGB(13,13,13)
 Main.Visible = false
-Main.Parent = ScreenGui
+Main.Parent = gui
+corner(Main,12)
 
-Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
+local mainStroke = Instance.new("UIStroke")
+mainStroke.Color = Color3.fromRGB(190,20,20)
+mainStroke.Thickness = 2
+mainStroke.Parent = Main
 
-local stroke = Instance.new("UIStroke")
-stroke.Color = Color3.fromRGB(190, 20, 20)
-stroke.Thickness = 2
-stroke.Parent = Main
+label(Main,"HARV HUB",UDim2.new(1,0,0,50),
+    UDim2.new(0,0,0,10),Color3.fromRGB(255,40,40))
 
--- Cabeçalho
-local Header = Instance.new("Frame")
-Header.Size = UDim2.new(1, 0, 0, 48)
-Header.BackgroundColor3 = Color3.fromRGB(35, 8, 8)
-Header.Parent = Main
+label(Main,"Bem-vindo ao HARV HUB!",
+    UDim2.new(1,0,0,50),UDim2.new(0,0,0,80),
+    Color3.fromRGB(255,255,255))
 
-Instance.new("UICorner", Header).CornerRadius = UDim.new(0, 12)
+label(Main,"KEY DEMO | V1.0",
+    UDim2.new(1,0,0,25),UDim2.new(0,0,1,-35),
+    Color3.fromRGB(220,35,35))
 
-makeDraggable(Main, Header)
+-- Botão flutuante
+local Float = Instance.new("TextButton")
+Float.Size = UDim2.fromOffset(55,55)
+Float.Position = UDim2.new(0,20,0.45,0)
+Float.BackgroundColor3 = Color3.fromRGB(18,18,18)
+Float.Text = "H"
+Float.TextColor3 = Color3.fromRGB(255,40,40)
+Float.TextSize = 28
+Float.Font = Enum.Font.GothamBold
+Float.Visible = false
+Float.Parent = gui
+corner(Float,100)
 
-local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1, -55, 1, 0)
-Title.Position = UDim2.new(0, 12, 0, 0)
-Title.BackgroundTransparency = 1
-Title.Text = "HARV HUB"
-Title.TextColor3 = Color3.fromRGB(255, 40, 40)
-Title.TextSize = 21
-Title.Font = Enum.Font.GothamBold
-Title.TextXAlignment = Enum.TextXAlignment.Left
-Title.Parent = Header
+local floatStroke = Instance.new("UIStroke")
+floatStroke.Color = Color3.fromRGB(220,25,25)
+floatStroke.Thickness = 2
+floatStroke.Parent = Float
 
--- Botão fechar
-local Close = Instance.new("TextButton")
-Close.Size = UDim2.new(0, 38, 0, 38)
-Close.Position = UDim2.new(1, -43, 0, 5)
-Close.BackgroundColor3 = Color3.fromRGB(100, 15, 15)
-Close.Text = "X"
-Close.TextColor3 = Color3.new(1, 1, 1)
-Close.TextSize = 18
-Close.Font = Enum.Font.GothamBold
-Close.Parent = Header
-
-Instance.new("UICorner", Close).CornerRadius = UDim.new(0, 8)
-
--- Texto central
-local Info = Instance.new("TextLabel")
-Info.Size = UDim2.new(1, -20, 0, 65)
-Info.Position = UDim2.new(0, 10, 0, 75)
-Info.BackgroundTransparency = 1
-Info.Text = "Bem-vindo ao HARV HUB!\nInterface carregada com sucesso."
-Info.TextColor3 = Color3.fromRGB(230, 230, 230)
-Info.TextSize = 15
-Info.Font = Enum.Font.Gotham
-Info.TextWrapped = true
-Info.Parent = Main
-
-local Status = Instance.new("TextLabel")
-Status.Size = UDim2.new(1, 0, 0, 25)
-Status.Position = UDim2.new(0, 0, 1, -35)
-Status.BackgroundTransparency = 1
-Status.Text = "HARV HUB | V1.0"
-Status.TextColor3 = Color3.fromRGB(220, 35, 35)
-Status.TextSize = 12
-Status.Font = Enum.Font.GothamBold
-Status.Parent = Main
-
--- Abrir e fechar
-Float.MouseButton1Click:Connect(function()
-    Main.Visible = not Main.Visible
+Verify.MouseButton1Click:Connect(function()
+    if Input.Text == DEMO_KEY then
+        Status.Text = "KEY ACEITA!"
+        Status.TextColor3 = Color3.fromRGB(50,255,100)
+        task.wait(0.5)
+        Login.Visible = false
+        Float.Visible = true
+    else
+        Status.Text = "KEY INVALIDA!"
+        Status.TextColor3 = Color3.fromRGB(255,50,50)
+    end
 end)
 
-Close.MouseButton1Click:Connect(function()
-    Main.Visible = false
+Float.MouseButton1Click:Connect(function()
+    Main.Visible = not Main.Visible
 end)
 
 print("HARV HUB carregado!")
