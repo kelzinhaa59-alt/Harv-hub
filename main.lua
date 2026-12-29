@@ -1,769 +1,213 @@
 
--- HARV HUB V6 | MM2
--- Base V5 + ESP visual de jogadores visíveis
--- Interface mobile | Arceus Neo
+--[[
+    HARV HUB V6
+    MM2 | Mobile Edition
+    Ambiente próprio / Roblox Studio
+]]
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
-local HttpService = game:GetService("HttpService")
-local RbxAnalyticsService = game:GetService("RbxAnalyticsService")
 local RunService = game:GetService("RunService")
 
 local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
 
--- SUPABASE
-local SUPABASE_URL = "https://ulgwrvydgjrctwrqqdkn.supabase.co"
-local SUPABASE_KEY = "sb_publishable_m_JfUxksdvDARaed6fSlwA_pAWLD8kB"
-local httpRequest = request or http_request or (syn and syn.request)
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "HARVHUB_V6"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = PlayerGui
 
-local DEVICE_ID = "unknown"
-pcall(function()
-    DEVICE_ID = RbxAnalyticsService:GetClientId()
-end)
+local Main = Instance.new("Frame")
+Main.Size = UDim2.fromOffset(330, 390)
+Main.Position = UDim2.new(0.5, -165, 0.5, -195)
+Main.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+Main.Parent = ScreenGui
 
--- INTERFACE
-local Parent
-pcall(function()
-    Parent = gethui()
-end)
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
 
-if not Parent then
-    Parent = Player:WaitForChild("PlayerGui")
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 48)
+Title.BackgroundColor3 = Color3.fromRGB(150, 20, 35)
+Title.Text = "HARV HUB V6"
+Title.TextColor3 = Color3.new(1,1,1)
+Title.TextSize = 22
+Title.Font = Enum.Font.GothamBold
+Title.Parent = Main
+
+local Tabs = Instance.new("Frame")
+Tabs.Position = UDim2.fromOffset(8, 58)
+Tabs.Size = UDim2.new(1, -16, 0, 42)
+Tabs.BackgroundTransparency = 1
+Tabs.Parent = Main
+
+local Content = Instance.new("Frame")
+Content.Position = UDim2.fromOffset(8, 108)
+Content.Size = UDim2.new(1, -16, 1, -116)
+Content.BackgroundTransparency = 1
+Content.Parent = Main
+
+local pages = {}
+local names = {"HOME", "ESP", "TRACKER", "COINS", "SETTINGS"}
+
+for i, name in ipairs(names) do
+    local page = Instance.new("Frame")
+    page.Size = UDim2.fromScale(1, 1)
+    page.BackgroundTransparency = 1
+    page.Visible = i == 1
+    page.Parent = Content
+    pages[name] = page
+
+    local tab = Instance.new("TextButton")
+    tab.Size = UDim2.new(0.2, -3, 1, 0)
+    tab.Position = UDim2.new((i-1)*0.2, 0, 0, 0)
+    tab.BackgroundColor3 = Color3.fromRGB(45, 25, 30)
+    tab.Text = name
+    tab.TextColor3 = Color3.new(1,1,1)
+    tab.TextSize = 10
+    tab.Font = Enum.Font.GothamBold
+    tab.Parent = Tabs
+
+    Instance.new("UICorner", tab).CornerRadius = UDim.new(0, 6)
+
+    tab.MouseButton1Click:Connect(function()
+        for _, p in pairs(pages) do
+            p.Visible = false
+        end
+        page.Visible = true
+    end)
 end
 
-pcall(function()
-    local old = Parent:FindFirstChild("HARV_HUB")
-    if old then old:Destroy() end
-end)
+local function label(parent, text, y)
+    local l = Instance.new("TextLabel")
+    l.Size = UDim2.new(1, 0, 0, 35)
+    l.Position = UDim2.fromOffset(0, y)
+    l.BackgroundTransparency = 1
+    l.Text = text
+    l.TextColor3 = Color3.new(1,1,1)
+    l.TextSize = 14
+    l.Font = Enum.Font.GothamBold
+    l.Parent = parent
+    return l
+end
 
-local GUI = Instance.new("ScreenGui")
-GUI.Name = "HARV_HUB"
-GUI.ResetOnSpawn = false
-GUI.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-GUI.Parent = Parent
+local function button(parent, text, y, callback)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1, 0, 0, 38)
+    b.Position = UDim2.fromOffset(0, y)
+    b.BackgroundColor3 = Color3.fromRGB(120, 25, 40)
+    b.Text = text
+    b.TextColor3 = Color3.new(1,1,1)
+    b.TextSize = 13
+    b.Font = Enum.Font.GothamBold
+    b.Parent = parent
 
--- CORES
-local RED = Color3.fromRGB(220, 35, 55)
-local PURPLE = Color3.fromRGB(125, 75, 220)
-local DARK = Color3.fromRGB(12, 12, 16)
-local PANEL = Color3.fromRGB(22, 22, 28)
-local ITEM = Color3.fromRGB(32, 32, 40)
-local WHITE = Color3.fromRGB(245, 245, 245)
-local GRAY = Color3.fromRGB(155, 155, 165)
-local GREEN = Color3.fromRGB(80, 220, 130)
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+    b.MouseButton1Click:Connect(callback)
+    return b
+end
 
-local ACCENT = RED
-local compact = false
-local notificationsEnabled = true
+label(pages.HOME, "Bem-vindo ao HARV HUB!", 10)
+label(pages.HOME, "Versão: V6 Mobile", 48)
+label(pages.HOME, "Status: Interface carregada", 86)
 
--- ESP
 local espEnabled = false
-local namesEnabled = true
-local distanceEnabled = true
-local espObjects = {}
+local highlights = {}
 
--- FUNÇÕES
-local function create(class, props, parent)
-    local obj = Instance.new(class)
-    for k, v in pairs(props) do
-        obj[k] = v
+button(pages.ESP, "ESP: OFF", 10, function()
+    espEnabled = not espEnabled
+
+    for _, highlight in pairs(highlights) do
+        highlight:Destroy()
     end
-    obj.Parent = parent
-    return obj
-end
-
-local function round(obj, radius)
-    create("UICorner", {
-        CornerRadius = UDim.new(0, radius or 8)
-    }, obj)
-end
-
-local function outline(obj, color, thickness)
-    create("UIStroke", {
-        Color = color or ACCENT,
-        Thickness = thickness or 1
-    }, obj)
-end
-
-local function label(parent, text, size, pos, fontSize, color)
-    return create("TextLabel", {
-        BackgroundTransparency = 1,
-        Text = text,
-        Size = size,
-        Position = pos,
-        Font = Enum.Font.Gotham,
-        TextSize = fontSize or 12,
-        TextColor3 = color or WHITE,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        TextYAlignment = Enum.TextYAlignment.Center,
-        TextWrapped = true
-    }, parent)
-end
-
-local function makeButton(parent, text, size, pos, color)
-    local b = create("TextButton", {
-        Size = size,
-        Position = pos,
-        BackgroundColor3 = color or ITEM,
-        Text = text,
-        TextColor3 = WHITE,
-        TextSize = 12,
-        Font = Enum.Font.GothamBold,
-        AutoButtonColor = true
-    }, parent)
-    round(b, 7)
-    return b
-end
-
-local function draggable(obj, handle)
-    local dragging = false
-    local startInput
-    local startPosition
-
-    handle.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            startInput = input.Position
-            startPosition = obj.Position
-        end
-    end)
-
-    UIS.InputChanged:Connect(function(input)
-        if dragging and (
-            input.UserInputType == Enum.UserInputType.MouseMovement
-            or input.UserInputType == Enum.UserInputType.Touch
-        ) then
-            local delta = input.Position - startInput
-            obj.Position = UDim2.new(
-                startPosition.X.Scale,
-                startPosition.X.Offset + delta.X,
-                startPosition.Y.Scale,
-                startPosition.Y.Offset + delta.Y
-            )
-        end
-    end)
-
-    UIS.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
-    end)
-end
-
--- NOTIFICAÇÕES
-local function notify(title, message)
-    if not notificationsEnabled then return end
-
-    local frame = create("Frame", {
-        Size = UDim2.new(0, 235, 0, 65),
-        Position = UDim2.new(1, 250, 0, 20),
-        BackgroundColor3 = PANEL
-    }, GUI)
-
-    round(frame, 9)
-    outline(frame, ACCENT, 1)
-
-    label(frame, title, UDim2.new(1, -16, 0, 24),
-        UDim2.new(0, 9, 0, 4), 12, ACCENT)
-
-    label(frame, message, UDim2.new(1, -16, 0, 27),
-        UDim2.new(0, 9, 0, 30), 10, WHITE)
-
-    frame:TweenPosition(
-        UDim2.new(1, -245, 0, 20),
-        Enum.EasingDirection.Out,
-        Enum.EasingStyle.Quad,
-        0.25,
-        true
-    )
-
-    task.delay(2.5, function()
-        if frame.Parent then
-            frame:TweenPosition(
-                UDim2.new(1, 250, 0, 20),
-                Enum.EasingDirection.In,
-                Enum.EasingStyle.Quad,
-                0.25,
-                true
-            )
-            task.wait(0.3)
-            frame:Destroy()
-        end
-    end)
-end
-
--- LOGIN
-local Login = create("Frame", {
-    Size = UDim2.new(0, 290, 0, 205),
-    Position = UDim2.new(0.5, -145, 0.5, -102),
-    BackgroundColor3 = DARK
-}, GUI)
-
-round(Login, 12)
-outline(Login, RED, 1.5)
-
-local LoginTop = create("Frame", {
-    Size = UDim2.new(1, 0, 0, 43),
-    BackgroundColor3 = PANEL
-}, Login)
-round(LoginTop, 10)
-
-label(LoginTop, "HARV HUB", UDim2.new(1, -20, 1, 0),
-    UDim2.new(0, 14, 0, 0), 18, RED).Font = Enum.Font.GothamBlack
-
-label(Login, "Insira sua key para continuar",
-    UDim2.new(1, -30, 0, 25),
-    UDim2.new(0, 15, 0, 55), 12, GRAY)
-
-local KeyBox = create("TextBox", {
-    Size = UDim2.new(1, -30, 0, 38),
-    Position = UDim2.new(0, 15, 0, 86),
-    BackgroundColor3 = ITEM,
-    PlaceholderText = "Digite sua key...",
-    PlaceholderColor3 = GRAY,
-    Text = "",
-    TextColor3 = WHITE,
-    TextSize = 13,
-    Font = Enum.Font.Gotham,
-    ClearTextOnFocus = false
-}, Login)
-round(KeyBox, 7)
-
-local Verify = makeButton(Login, "VERIFICAR KEY",
-    UDim2.new(1, -30, 0, 35),
-    UDim2.new(0, 15, 0, 133), RED)
-
-local LoginStatus = label(Login, "HARV HUB V6",
-    UDim2.new(1, -30, 0, 20),
-    UDim2.new(0, 15, 0, 174), 10, GRAY)
-
-draggable(Login, LoginTop)
-
--- BOTÃO H
-local Float = create("TextButton", {
-    Name = "HARV_H",
-    Size = UDim2.new(0, 48, 0, 48),
-    Position = UDim2.new(0, 18, 0.5, -24),
-    BackgroundColor3 = RED,
-    Text = "H",
-    TextColor3 = WHITE,
-    TextSize = 23,
-    Font = Enum.Font.GothamBlack,
-    Visible = false
-}, GUI)
-
-round(Float, 50)
-outline(Float, WHITE, 1)
-
--- PAINEL
-local Main = create("Frame", {
-    Size = UDim2.new(0, 365, 0, 320),
-    Position = UDim2.new(0.5, -182, 0.5, -160),
-    BackgroundColor3 = DARK,
-    Visible = false
-}, GUI)
-
-round(Main, 12)
-outline(Main, RED, 1.5)
-
-local Top = create("Frame", {
-    Size = UDim2.new(1, 0, 0, 43),
-    BackgroundColor3 = PANEL
-}, Main)
-round(Top, 10)
-
-label(Top, "HARV HUB", UDim2.new(1, -70, 1, 0),
-    UDim2.new(0, 13, 0, 0), 17, ACCENT).Font = Enum.Font.GothamBlack
-
-local Close = makeButton(Top, "X",
-    UDim2.new(0, 30, 0, 28),
-    UDim2.new(1, -38, 0, 7),
-    Color3.fromRGB(75, 30, 38))
-
-draggable(Main, Top)
-
--- MENU
-local Sidebar = create("Frame", {
-    Size = UDim2.new(0, 108, 1, -53),
-    Position = UDim2.new(0, 7, 0, 49),
-    BackgroundColor3 = PANEL
-}, Main)
-round(Sidebar, 8)
-
-local Content = create("Frame", {
-    Size = UDim2.new(1, -126, 1, -57),
-    Position = UDim2.new(0, 119, 0, 49),
-    BackgroundColor3 = PANEL
-}, Main)
-round(Content, 8)
-
--- PÁGINAS
-local Pages = {}
-
-local function newPage(name)
-    local page = create("ScrollingFrame", {
-        Name = name,
-        Size = UDim2.new(1, -12, 1, -12),
-        Position = UDim2.new(0, 6, 0, 6),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        ScrollBarThickness = 3,
-        ScrollBarImageColor3 = ACCENT,
-        CanvasSize = UDim2.new(0, 0, 0, 0),
-        Visible = false
-    }, Content)
-
-    local layout = create("UIListLayout", {
-        Padding = UDim.new(0, 7),
-        SortOrder = Enum.SortOrder.LayoutOrder
-    }, page)
-
-    layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        page.CanvasSize = UDim2.new(
-            0, 0, 0, layout.AbsoluteContentSize.Y + 12
-        )
-    end)
-
-    Pages[name] = page
-    return page
-end
-
-local HomePage = newPage("Início")
-local PlayerPage = newPage("Jogadores")
-local VisualPage = newPage("Visual")
-local SettingsPage = newPage("Configurações")
-local AboutPage = newPage("Sobre")
-
-local function showPage(name)
-    for pageName, page in pairs(Pages) do
-        page.Visible = pageName == name
-    end
-end
-
-local function tabButton(text, y, pageName)
-    local b = makeButton(
-        Sidebar,
-        text,
-        UDim2.new(1, -10, 0, 37),
-        UDim2.new(0, 5, 0, y),
-        ITEM
-    )
-
-    b.TextSize = 10
-    b.Activated:Connect(function()
-        showPage(pageName)
-    end)
-
-    return b
-end
-
-tabButton("⌂  INÍCIO", 8, "Início")
-tabButton("♙  JOGADORES", 51, "Jogadores")
-tabButton("◈  VISUAL", 94, "Visual")
-tabButton("⚙  AJUSTES", 137, "Configurações")
-tabButton("ⓘ  SOBRE", 180, "Sobre")
-
--- COMPONENTES DE PÁGINA
-local function pageTitle(page, text)
-    label(page, text, UDim2.new(1, -8, 0, 29),
-        UDim2.new(), 14, WHITE).Font = Enum.Font.GothamBold
-end
-
-local function pageText(page, text, height, color)
-    return label(page, text,
-        UDim2.new(1, -8, 0, height or 32),
-        UDim2.new(), 11, color or GRAY)
-end
-
-local function pageButton(page, text, callback)
-    local b = makeButton(page, text,
-        UDim2.new(1, -8, 0, 36), UDim2.new(), ITEM)
-    b.Activated:Connect(callback)
-    return b
-end
-
--- ABA INÍCIO
-pageTitle(HomePage, "BEM-VINDO AO HARV HUB")
-
-local homeCard = create("Frame", {
-    Size = UDim2.new(1, -8, 0, 67),
-    BackgroundColor3 = ITEM
-}, HomePage)
-round(homeCard, 8)
-
-label(homeCard, "STATUS DO SISTEMA",
-    UDim2.new(1, -16, 0, 22),
-    UDim2.new(0, 10, 0, 5), 10, GRAY)
-
-label(homeCard, "●  HARV HUB ATIVO",
-    UDim2.new(1, -16, 0, 25),
-    UDim2.new(0, 10, 0, 30), 12, GREEN)
-
-pageText(HomePage, "Versão 6.0 • Murder Mystery 2", 25, ACCENT)
-pageText(HomePage, "Escolha uma aba no menu lateral.", 30)
-
-pageButton(HomePage, "TESTAR NOTIFICAÇÃO", function()
-    notify("HARV HUB", "Tudo funcionando!")
-end)
-
--- ABA JOGADORES
-pageTitle(PlayerPage, "JOGADORES NA PARTIDA")
-
-local PlayerList = create("Frame", {
-    Size = UDim2.new(1, -8, 0, 0),
-    AutomaticSize = Enum.AutomaticSize.Y,
-    BackgroundTransparency = 1
-}, PlayerPage)
-
-create("UIListLayout", {
-    Padding = UDim.new(0, 5),
-    SortOrder = Enum.SortOrder.LayoutOrder
-}, PlayerList)
-
-local function refreshPlayers()
-    for _, child in ipairs(PlayerList:GetChildren()) do
-        if child:IsA("Frame") then
-            child:Destroy()
-        end
-    end
-
-    for _, plr in ipairs(Players:GetPlayers()) do
-        local row = create("Frame", {
-            Size = UDim2.new(1, 0, 0, 34),
-            BackgroundColor3 = ITEM
-        }, PlayerList)
-
-        round(row, 6)
-
-        label(row, plr.DisplayName,
-            UDim2.new(1, -12, 1, 0),
-            UDim2.new(0, 8, 0, 0), 11, WHITE)
-    end
-end
-
-pageButton(PlayerPage, "ATUALIZAR LISTA", function()
-    refreshPlayers()
-    notify("JOGADORES", "Lista atualizada!")
-end)
-
-Players.PlayerAdded:Connect(refreshPlayers)
-Players.PlayerRemoving:Connect(refreshPlayers)
-
--- ESP VISUAL: SOMENTE JOGADORES COM LINHA DE VISÃO
-local function removeESP(plr)
-    local data = espObjects[plr]
-    if not data then return end
-
-    if data.highlight then
-        data.highlight:Destroy()
-    end
-
-    if data.billboard then
-        data.billboard:Destroy()
-    end
-
-    espObjects[plr] = nil
-end
-
-local function clearESP()
-    for plr in pairs(espObjects) do
-        removeESP(plr)
-    end
-end
-
-local function hasLineOfSight(character)
-    local camera = workspace.CurrentCamera
-    if not camera then return false end
-
-    local targetPart = character:FindFirstChild("Head")
-        or character:FindFirstChild("HumanoidRootPart")
-
-    if not targetPart then return false end
-
-    local origin = camera.CFrame.Position
-    local direction = targetPart.Position - origin
-
-    local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = {
-        Player.Character,
-        character
-    }
-
-    local result = workspace:Raycast(origin, direction, params)
-
-    -- Sem obstáculo entre a câmera e o jogador.
-    return result == nil
-end
-
-local function createESP(plr)
-    if plr == Player or espObjects[plr] then return end
-
-    local character = plr.Character
-    if not character then return end
-
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    local head = character:FindFirstChild("Head")
-
-    if not humanoid or humanoid.Health <= 0 or not head then
-        return
-    end
-
-    local highlight = Instance.new("Highlight")
-    highlight.Name = "HARV_VisibleHighlight"
-    highlight.Adornee = character
-    highlight.FillColor = ACCENT
-    highlight.OutlineColor = WHITE
-    highlight.FillTransparency = 0.75
-    highlight.OutlineTransparency = 0
-    highlight.DepthMode = Enum.HighlightDepthMode.Occluded
-    highlight.Parent = GUI
-
-    local billboard = Instance.new("BillboardGui")
-    billboard.Name = "HARV_VisibleInfo"
-    billboard.Adornee = head
-    billboard.Size = UDim2.new(0, 150, 0, 35)
-    billboard.StudsOffset = Vector3.new(0, 2.5, 0)
-    billboard.AlwaysOnTop = false
-    billboard.Enabled = false
-    billboard.Parent = GUI
-
-    local info = Instance.new("TextLabel")
-    info.Size = UDim2.new(1, 0, 1, 0)
-    info.BackgroundTransparency = 1
-    info.TextColor3 = WHITE
-    info.TextStrokeTransparency = 0.25
-    info.Font = Enum.Font.GothamBold
-    info.TextSize = 12
-    info.Parent = billboard
-
-    espObjects[plr] = {
-        highlight = highlight,
-        billboard = billboard,
-        info = info,
-        character = character
-    }
-end
-
-local function updateESP()
-    if not espEnabled then return end
-
-    local camera = workspace.CurrentCamera
-    if not camera then return end
-
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= Player then
-            local character = plr.Character
-            local humanoid = character
-                and character:FindFirstChildOfClass("Humanoid")
-
-            if character and humanoid and humanoid.Health > 0 then
-                if not espObjects[plr]
-                or espObjects[plr].character ~= character then
-                    removeESP(plr)
-                    createESP(plr)
-                end
-
-                local data = espObjects[plr]
-
-                if data then
-                    local visible = hasLineOfSight(character)
-
-                    data.highlight.Enabled = visible
-                    data.billboard.Enabled = visible
-
-                    if visible then
-                        local head = character:FindFirstChild("Head")
-                        local root = character:FindFirstChild("HumanoidRootPart")
-
-                        local target = head or root
-                        if target then
-                            local distance = (
-                                camera.CFrame.Position - target.Position
-                            ).Magnitude
-
-                            local parts = {}
-
-                            if namesEnabled then
-                                table.insert(parts, plr.DisplayName)
-                            end
-
-                            if distanceEnabled then
-                                table.insert(parts,
-                                    tostring(math.floor(distance)) .. "m")
-                            end
-
-                            data.info.Text = table.concat(parts, "  •  ")
-                        end
-                    end
-                end
-            else
-                removeESP(plr)
+    table.clear(highlights)
+
+    if espEnabled then
+        for _, target in ipairs(Players:GetPlayers()) do
+            if target ~= Player and target.Character then
+                local h = Instance.new("Highlight")
+                h.FillColor = Color3.fromRGB(220, 35, 55)
+                h.OutlineColor = Color3.new(1,1,1)
+                h.Adornee = target.Character
+                h.Parent = ScreenGui
+                highlights[target] = h
             end
         end
     end
-end
+end)
 
-Players.PlayerRemoving:Connect(removeESP)
+Players.PlayerRemoving:Connect(function(target)
+    if highlights[target] then
+        highlights[target]:Destroy()
+        highlights[target] = nil
+    end
+end)
 
-task.spawn(function()
-    while GUI.Parent do
+Players.PlayerAdded:Connect(function(target)
+    target.CharacterAdded:Connect(function(character)
         if espEnabled then
-            pcall(updateESP)
+            local h = Instance.new("Highlight")
+            h.FillColor = Color3.fromRGB(220, 35, 55)
+            h.Adornee = character
+            h.Parent = ScreenGui
+            highlights[target] = h
         end
-        task.wait(0.2)
+    end)
+end)
+
+label(pages.TRACKER, "Rastreamento de teste", 10)
+label(pages.TRACKER, "Jogadores no servidor:", 48)
+
+local count = label(pages.TRACKER, "0", 85)
+
+RunService.Heartbeat:Connect(function()
+    if ScreenGui.Parent then
+        count.Text = tostring(#Players:GetPlayers())
     end
 end)
 
--- ABA VISUAL
-pageTitle(VisualPage, "ESP DE JOGADORES")
-pageText(VisualPage,
-    "Mostra informações de jogadores visíveis.", 35)
+label(pages.COINS, "Localizador de moedas", 10)
+label(pages.COINS, "Área reservada para testes próprios.", 48)
 
-local espButton
-local nameButton
-local distanceButton
+label(pages.SETTINGS, "Configurações", 10)
 
-espButton = pageButton(VisualPage, "ESP: OFF", function()
-    espEnabled = not espEnabled
-
-    espButton.Text = espEnabled and "ESP: ON" or "ESP: OFF"
-
-    if not espEnabled then
-        clearESP()
-    else
-        updateESP()
-    end
-
-    notify("VISUAL", espEnabled and "ESP ativado!" or "ESP desativado!")
+button(pages.SETTINGS, "Fechar HARV HUB", 55, function()
+    ScreenGui:Destroy()
 end)
 
-nameButton = pageButton(VisualPage, "NOMES: ON", function()
-    namesEnabled = not namesEnabled
-    nameButton.Text = namesEnabled and "NOMES: ON" or "NOMES: OFF"
-end)
+-- Arrastar painel no celular
+local dragging = false
+local dragStart
+local startPos
 
-distanceButton = pageButton(VisualPage, "DISTÂNCIA: ON", function()
-    distanceEnabled = not distanceEnabled
-    distanceButton.Text = distanceEnabled
-        and "DISTÂNCIA: ON"
-        or "DISTÂNCIA: OFF"
-end)
-
-pageText(VisualPage,
-    "O destaque respeita obstáculos e não revela papéis secretos.",
-    45, GRAY)
-
--- ABA CONFIGURAÇÕES
-pageTitle(SettingsPage, "CONFIGURAÇÕES")
-
-local compactButton
-compactButton = pageButton(SettingsPage, "TAMANHO: NORMAL", function()
-    compact = not compact
-
-    if compact then
-        Main.Size = UDim2.new(0, 340, 0, 300)
-        Main.Position = UDim2.new(0.5, -170, 0.5, -150)
-        compactButton.Text = "TAMANHO: COMPACTO"
-    else
-        Main.Size = UDim2.new(0, 365, 0, 320)
-        Main.Position = UDim2.new(0.5, -182, 0.5, -160)
-        compactButton.Text = "TAMANHO: NORMAL"
+Title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = Main.Position
     end
 end)
 
-local notificationButton
-notificationButton = pageButton(SettingsPage, "NOTIFICAÇÕES: ON", function()
-    notificationsEnabled = not notificationsEnabled
-
-    notificationButton.Text = notificationsEnabled
-        and "NOTIFICAÇÕES: ON"
-        or "NOTIFICAÇÕES: OFF"
-
-    if notificationsEnabled then
-        notify("CONFIGURAÇÕES", "Notificações ativadas!")
+UIS.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseMovement
+    ) then
+        local delta = input.Position - dragStart
+        Main.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
     end
 end)
 
-local function setAccent(color)
-    ACCENT = color
-
-    for _, obj in ipairs(GUI:GetDescendants()) do
-        if obj:IsA("UIStroke") then
-            obj.Color = color
-        elseif obj:IsA("TextLabel") and obj.TextColor3 == RED then
-            obj.TextColor3 = color
-        elseif obj:IsA("TextButton") and obj.BackgroundColor3 == RED then
-            obj.BackgroundColor3 = color
-        end
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
     end
-
-    Float.BackgroundColor3 = color
-
-    for _, data in pairs(espObjects) do
-        if data.highlight then
-            data.highlight.FillColor = color
-        end
-    end
-
-    notify("VISUAL", "Tema atualizado!")
-end
-
-pageButton(SettingsPage, "TEMA VERMELHO", function()
-    setAccent(RED)
 end)
 
-pageButton(SettingsPage, "TEMA ROXO", function()
-    setAccent(PURPLE)
-end)
-
-pageButton(SettingsPage, "TEMA VERDE", function()
-    setAccent(GREEN)
-end)
-
-pageButton(SettingsPage, "ATUALIZAR JOGADORES", function()
-    refreshPlayers()
-    notify("HARV HUB", "Lista atualizada!")
-end)
-
--- ABA SOBRE
-pageTitle(AboutPage, "SOBRE O HARV HUB")
-
-pageText(AboutPage, "Nome: HARV HUB", 25, WHITE)
-pageText(AboutPage, "Versão: 6.0", 25, WHITE)
-pageText(AboutPage, "Jogo: Murder Mystery 2", 25, WHITE)
-pageText(AboutPage, "Interface feita para dispositivos móveis.", 45)
-pageText(AboutPage, "Obrigado por usar o HARV HUB!", 35, ACCENT)
-
--- ABRIR / FECHAR
-Float.Activated:Connect(function()
-    Main.Visible = not Main.Visible
-end)
-
-Close.Activated:Connect(function()
-    Main.Visible = false
-end)
-
-draggable(Float, Float)
-
-showPage("Início")
-refreshPlayers()
-
--- LOGIN SUPABASE
-local checking = false
-
-local function validateKey()
-    if checking then return end
-
-    local key = KeyBox.Text:gsub("%s+", "")
-
-    if key == "" then
-        LoginStatus.Text = "Digite sua key."
-        LoginStatus.TextColor3 = RED
-        return
-    end
-
-    if not httpRequest then
-        LoginStatus.Text = "HTTP indisponí
+print("HARV HUB V6 carregado!")
