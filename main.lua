@@ -1,6 +1,6 @@
 
 -- HARV HUB V6 | MM2
--- Login Supabase + 5 abas + ESP visual
+-- Base V5 + ESP visual de jogadores visíveis
 -- Interface mobile | Arceus Neo
 
 local Players = game:GetService("Players")
@@ -14,7 +14,6 @@ local Player = Players.LocalPlayer
 -- SUPABASE
 local SUPABASE_URL = "https://ulgwrvydgjrctwrqqdkn.supabase.co"
 local SUPABASE_KEY = "sb_publishable_m_JfUxksdvDARaed6fSlwA_pAWLD8kB"
-
 local httpRequest = request or http_request or (syn and syn.request)
 
 local DEVICE_ID = "unknown"
@@ -46,12 +45,12 @@ GUI.Parent = Parent
 -- CORES
 local RED = Color3.fromRGB(220, 35, 55)
 local PURPLE = Color3.fromRGB(125, 75, 220)
-local GREEN = Color3.fromRGB(80, 220, 130)
 local DARK = Color3.fromRGB(12, 12, 16)
 local PANEL = Color3.fromRGB(22, 22, 28)
 local ITEM = Color3.fromRGB(32, 32, 40)
 local WHITE = Color3.fromRGB(245, 245, 245)
 local GRAY = Color3.fromRGB(155, 155, 165)
+local GREEN = Color3.fromRGB(80, 220, 130)
 
 local ACCENT = RED
 local compact = false
@@ -385,30 +384,6 @@ local function pageButton(page, text, callback)
     return b
 end
 
--- TEMAS
-local function setAccent(color)
-    ACCENT = color
-
-    for _, obj in ipairs(GUI:GetDescendants()) do
-        if obj:IsA("UIStroke") then
-            obj.Color = color
-        elseif obj:IsA("TextLabel") and (
-            obj.TextColor3 == RED or obj.TextColor3 == PURPLE
-            or obj.TextColor3 == GREEN
-        ) then
-            obj.TextColor3 = color
-        elseif obj:IsA("TextButton") and (
-            obj.BackgroundColor3 == RED or obj.BackgroundColor3 == PURPLE
-            or obj.BackgroundColor3 == GREEN
-        ) then
-            obj.BackgroundColor3 = color
-        end
-    end
-
-    Float.BackgroundColor3 = color
-    notify("CONFIGURAÇÕES", "Tema atualizado!")
-end
-
 -- ABA INÍCIO
 pageTitle(HomePage, "BEM-VINDO AO HARV HUB")
 
@@ -476,81 +451,93 @@ end)
 Players.PlayerAdded:Connect(refreshPlayers)
 Players.PlayerRemoving:Connect(refreshPlayers)
 
--- ABA VISUAL
-pageTitle(VisualPage, "ESP VISUAL")
-pageText(VisualPage, "Destaques de jogadores com linha de visão.", 34)
-
-local espButton = pageButton(VisualPage, "ESP: OFF", function()
-    espEnabled = not espEnabled
-    espButton.Text = espEnabled and "ESP: ON" or "ESP: OFF"
-    notify("ESP", espEnabled and "ESP ativado!" or "ESP desativado!")
-end)
-
-local namesButton = pageButton(VisualPage, "NOMES: ON", function()
-    namesEnabled = not namesEnabled
-    namesButton.Text = namesEnabled and "NOMES: ON" or "NOMES: OFF"
-end)
-
-local distanceButton = pageButton(VisualPage, "DISTÂNCIA: ON", function()
-    distanceEnabled = not distanceEnabled
-    distanceButton.Text = distanceEnabled and "DISTÂNCIA: ON" or "DISTÂNCIA: OFF"
-end)
-
-pageText(VisualPage,
-    "Os papéis só podem ser identificados quando revelados pelo próprio jogo.",
-    48, GRAY)
-
--- SISTEMA ESP
-local function clearESP(plr)
+-- ESP VISUAL: SOMENTE JOGADORES COM LINHA DE VISÃO
+local function removeESP(plr)
     local data = espObjects[plr]
-    if data then
-        pcall(function()
-            data.highlight:Destroy()
-            data.billboard:Destroy()
-        end)
-        espObjects[plr] = nil
+    if not data then return end
+
+    if data.highlight then
+        data.highlight:Destroy()
+    end
+
+    if data.billboard then
+        data.billboard:Destroy()
+    end
+
+    espObjects[plr] = nil
+end
+
+local function clearESP()
+    for plr in pairs(espObjects) do
+        removeESP(plr)
     end
 end
 
-local function createESP(plr, character)
-    if plr == Player or not character then return end
+local function hasLineOfSight(character)
+    local camera = workspace.CurrentCamera
+    if not camera then return false end
 
-    clearESP(plr)
+    local targetPart = character:FindFirstChild("Head")
+        or character:FindFirstChild("HumanoidRootPart")
 
-    local highlight = create("Highlight", {
-        Name = "HARV_VisibleHighlight",
-        FillColor = ACCENT,
-        OutlineColor = WHITE,
-        FillTransparency = 0.65,
-        OutlineTransparency = 0,
-        DepthMode = Enum.HighlightDepthMode.Occluded,
-        Enabled = false
-    }, character)
+    if not targetPart then return false end
 
+    local origin = camera.CFrame.Position
+    local direction = targetPart.Position - origin
+
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {
+        Player.Character,
+        character
+    }
+
+    local result = workspace:Raycast(origin, direction, params)
+
+    -- Sem obstáculo entre a câmera e o jogador.
+    return result == nil
+end
+
+local function createESP(plr)
+    if plr == Player or espObjects[plr] then return end
+
+    local character = plr.Character
+    if not character then return end
+
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
     local head = character:FindFirstChild("Head")
-    if not head then
-        highlight:Destroy()
+
+    if not humanoid or humanoid.Health <= 0 or not head then
         return
     end
 
-    local billboard = create("BillboardGui", {
-        Name = "HARV_PlayerInfo",
-        Adornee = head,
-        Size = UDim2.new(0, 150, 0, 35),
-        StudsOffset = Vector3.new(0, 2.5, 0),
-        AlwaysOnTop = false,
-        Enabled = false
-    }, character)
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "HARV_VisibleHighlight"
+    highlight.Adornee = character
+    highlight.FillColor = ACCENT
+    highlight.OutlineColor = WHITE
+    highlight.FillTransparency = 0.75
+    highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+    highlight.Parent = GUI
 
-    local info = create("TextLabel", {
-        Size = UDim2.new(1, 0, 1, 0),
-        BackgroundTransparency = 1,
-        Text = "",
-        TextColor3 = WHITE,
-        TextStrokeTransparency = 0.25,
-        TextSize = 12,
-        Font = Enum.Font.GothamBold
-    }, billboard)
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "HARV_VisibleInfo"
+    billboard.Adornee = head
+    billboard.Size = UDim2.new(0, 150, 0, 35)
+    billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+    billboard.AlwaysOnTop = false
+    billboard.Enabled = false
+    billboard.Parent = GUI
+
+    local info = Instance.new("TextLabel")
+    info.Size = UDim2.new(1, 0, 1, 0)
+    info.BackgroundTransparency = 1
+    info.TextColor3 = WHITE
+    info.TextStrokeTransparency = 0.25
+    info.Font = Enum.Font.GothamBold
+    info.TextSize = 12
+    info.Parent = billboard
 
     espObjects[plr] = {
         highlight = highlight,
@@ -560,120 +547,117 @@ local function createESP(plr, character)
     }
 end
 
-local function hasLineOfSight(character, targetPart)
+local function updateESP()
+    if not espEnabled then return end
+
     local camera = workspace.CurrentCamera
-    local localCharacter = Player.Character
+    if not camera then return end
 
-    if not camera or not localCharacter or not targetPart then
-        return false
-    end
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= Player then
+            local character = plr.Character
+            local humanoid = character
+                and character:FindFirstChildOfClass("Humanoid")
 
-    local originPart = localCharacter:FindFirstChild("Head")
-    if not originPart then return false end
+            if character and humanoid and humanoid.Health > 0 then
+                if not espObjects[plr]
+                or espObjects[plr].character ~= character then
+                    removeESP(plr)
+                    createESP(plr)
+                end
 
-    local direction = targetPart.Position - originPart.Position
+                local data = espObjects[plr]
 
-    local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = {localCharacter}
+                if data then
+                    local visible = hasLineOfSight(character)
 
-    local result = workspace:Raycast(
-        originPart.Position,
-        direction,
-        params
-    )
+                    data.highlight.Enabled = visible
+                    data.billboard.Enabled = visible
 
-    return result ~= nil and result.Instance:IsDescendantOf(character)
-end
+                    if visible then
+                        local head = character:FindFirstChild("Head")
+                        local root = character:FindFirstChild("HumanoidRootPart")
 
-local function setupPlayer(plr)
-    if plr == Player then return end
+                        local target = head or root
+                        if target then
+                            local distance = (
+                                camera.CFrame.Position - target.Position
+                            ).Magnitude
 
-    if plr.Character then
-        createESP(plr, plr.Character)
-    end
+                            local parts = {}
 
-    plr.CharacterAdded:Connect(function(character)
-        task.wait(0.5)
-        if GUI.Parent then
-            createESP(plr, character)
+                            if namesEnabled then
+                                table.insert(parts, plr.DisplayName)
+                            end
+
+                            if distanceEnabled then
+                                table.insert(parts,
+                                    tostring(math.floor(distance)) .. "m")
+                            end
+
+                            data.info.Text = table.concat(parts, "  •  ")
+                        end
+                    end
+                end
+            else
+                removeESP(plr)
+            end
         end
-    end)
+    end
 end
 
-for _, plr in ipairs(Players:GetPlayers()) do
-    setupPlayer(plr)
-end
-
-Players.PlayerAdded:Connect(setupPlayer)
-Players.PlayerRemoving:Connect(clearESP)
+Players.PlayerRemoving:Connect(removeESP)
 
 task.spawn(function()
     while GUI.Parent do
-        task.wait(0.25)
-
-        for plr, data in pairs(espObjects) do
-            local character = data.character
-            local head = character and character:FindFirstChild("Head")
-            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-
-            local visible = false
-
-            if espEnabled and head and humanoid and humanoid.Health > 0 then
-                visible = hasLineOfSight(character, head)
-            end
-
-            data.highlight.Enabled = visible
-            data.highlight.FillColor = ACCENT
-            data.billboard.Enabled = visible
-
-            if visible then
-                local distance = 0
-                local myCharacter = Player.Character
-                local myRoot = myCharacter and myCharacter:FindFirstChild("HumanoidRootPart")
-                local targetRoot = character:FindFirstChild("HumanoidRootPart")
-
-                if myRoot and targetRoot then
-                    distance = math.floor((myRoot.Position - targetRoot.Position).Magnitude)
-                end
-
-                local text = ""
-
-                if namesEnabled then
-                    text = plr.DisplayName
-                end
-
-                if distanceEnabled then
-                    if text ~= "" then
-                        text = text .. " | "
-                    end
-                    text = text .. tostring(distance) .. "m"
-                end
-
-                data.info.Text = text
-                data.info.Visible = text ~= ""
-                data.info.TextColor3 = ACCENT
-            end
+        if espEnabled then
+            pcall(updateESP)
         end
+        task.wait(0.2)
     end
 end)
 
+-- ABA VISUAL
+pageTitle(VisualPage, "ESP DE JOGADORES")
+pageText(VisualPage,
+    "Mostra informações de jogadores visíveis.", 35)
+
+local espButton
+local nameButton
+local distanceButton
+
+espButton = pageButton(VisualPage, "ESP: OFF", function()
+    espEnabled = not espEnabled
+
+    espButton.Text = espEnabled and "ESP: ON" or "ESP: OFF"
+
+    if not espEnabled then
+        clearESP()
+    else
+        updateESP()
+    end
+
+    notify("VISUAL", espEnabled and "ESP ativado!" or "ESP desativado!")
+end)
+
+nameButton = pageButton(VisualPage, "NOMES: ON", function()
+    namesEnabled = not namesEnabled
+    nameButton.Text = namesEnabled and "NOMES: ON" or "NOMES: OFF"
+end)
+
+distanceButton = pageButton(VisualPage, "DISTÂNCIA: ON", function()
+    distanceEnabled = not distanceEnabled
+    distanceButton.Text = distanceEnabled
+        and "DISTÂNCIA: ON"
+        or "DISTÂNCIA: OFF"
+end)
+
+pageText(VisualPage,
+    "O destaque respeita obstáculos e não revela papéis secretos.",
+    45, GRAY)
+
 -- ABA CONFIGURAÇÕES
 pageTitle(SettingsPage, "CONFIGURAÇÕES")
-
-pageText(SettingsPage, "COR DO PAINEL", 23, ACCENT)
-
-pageButton(SettingsPage, "TEMA VERMELHO", function()
-    setAccent(RED)
-end)
-
-pageButton(SettingsPage, "TEMA ROXO", function()
-    setAccent(PURPLE)
-end)
-
-pageButton(SettingsPage, "TEMA VERDE", function()
-    setAccent(GREEN)
-end)
 
 local compactButton
 compactButton = pageButton(SettingsPage, "TAMANHO: NORMAL", function()
@@ -701,6 +685,42 @@ notificationButton = pageButton(SettingsPage, "NOTIFICAÇÕES: ON", function()
     if notificationsEnabled then
         notify("CONFIGURAÇÕES", "Notificações ativadas!")
     end
+end)
+
+local function setAccent(color)
+    ACCENT = color
+
+    for _, obj in ipairs(GUI:GetDescendants()) do
+        if obj:IsA("UIStroke") then
+            obj.Color = color
+        elseif obj:IsA("TextLabel") and obj.TextColor3 == RED then
+            obj.TextColor3 = color
+        elseif obj:IsA("TextButton") and obj.BackgroundColor3 == RED then
+            obj.BackgroundColor3 = color
+        end
+    end
+
+    Float.BackgroundColor3 = color
+
+    for _, data in pairs(espObjects) do
+        if data.highlight then
+            data.highlight.FillColor = color
+        end
+    end
+
+    notify("VISUAL", "Tema atualizado!")
+end
+
+pageButton(SettingsPage, "TEMA VERMELHO", function()
+    setAccent(RED)
+end)
+
+pageButton(SettingsPage, "TEMA ROXO", function()
+    setAccent(PURPLE)
+end)
+
+pageButton(SettingsPage, "TEMA VERDE", function()
+    setAccent(GREEN)
 end)
 
 pageButton(SettingsPage, "ATUALIZAR JOGADORES", function()
@@ -746,19 +766,4 @@ local function validateKey()
     end
 
     if not httpRequest then
-        LoginStatus.Text = "HTTP indisponível."
-        LoginStatus.TextColor3 = RED
-        return
-    end
-
-    checking = true
-    Verify.Text = "VERIFICANDO..."
-    LoginStatus.Text = "Conectando..."
-    LoginStatus.TextColor3 = GRAY
-
-    task.spawn(function()
-        local success, response = pcall(function()
-            return httpRequest({
-                Url = SUPABASE_URL .. "/rest/v1/rpc/activate_harv_key",
-                Method = "POST",
-                
+        LoginStatus.Text = "HTTP indisponí
