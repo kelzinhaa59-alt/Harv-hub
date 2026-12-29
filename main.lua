@@ -1,23 +1,21 @@
 
---[[
-    HARV HUB V4.0 | PREMIUM EDITION
-    Murder Mystery 2
-]]
+-- HARV HUB V4.1 | MM2
+-- Base estável + interface premium
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
 local HttpService = game:GetService("HttpService")
 local Analytics = game:GetService("RbxAnalyticsService")
 
 local Player = Players.LocalPlayer
 
+if not Player then return end
+
 if game.PlaceId ~= 142823291 then
-    warn("HARV HUB: Entre no Murder Mystery 2.")
+    warn("HARV HUB: Entre no Murder Mystery 2!")
     return
 end
 
--- SUPABASE
 local SUPABASE_URL = "https://ulgwrvydgjrctwrqqdkn.supabase.co"
 local SUPABASE_KEY = "sb_publishable_m_JfUxksdvDARaed6fSlwA_pAWLD8kB"
 
@@ -63,9 +61,9 @@ end
 loadConfig()
 
 local Themes = {
-    Red = Color3.fromRGB(255, 45, 65),
-    Blue = Color3.fromRGB(55, 130, 255),
-    Purple = Color3.fromRGB(165, 75, 255)
+    Red = Color3.fromRGB(245, 35, 60),
+    Blue = Color3.fromRGB(45, 125, 255),
+    Purple = Color3.fromRGB(155, 65, 255)
 }
 
 local function accent()
@@ -83,61 +81,58 @@ local function notify(message)
     end)
 end
 
--- GUI
-local gui = Instance.new("ScreenGui")
-gui.Name = "HARV_HUB"
-gui.ResetOnSpawn = false
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+-- INTERFACE
+local old
+pcall(function()
+    old = game:GetService("CoreGui"):FindFirstChild("HARV_HUB")
+    if old then old:Destroy() end
+end)
+
+local GUI = Instance.new("ScreenGui")
+GUI.Name = "HARV_HUB"
+GUI.ResetOnSpawn = false
 
 local parent
 pcall(function()
     parent = gethui()
 end)
 
-gui.Parent = parent or Player:WaitForChild("PlayerGui")
+GUI.Parent = parent or Player:WaitForChild("PlayerGui")
 
-local function create(class, props, parentObject)
+local function create(class, properties, parentObject)
     local obj = Instance.new(class)
-    for k, v in pairs(props) do
+    for k, v in pairs(properties) do
         obj[k] = v
     end
     obj.Parent = parentObject
     return obj
 end
 
-local function corner(obj, radius)
+local function round(obj, radius)
     create("UICorner", {
         CornerRadius = UDim.new(0, radius or 10)
     }, obj)
 end
 
-local function stroke(obj, color, transparency)
+local function stroke(obj)
     create("UIStroke", {
-        Color = color or accent(),
+        Color = accent(),
         Thickness = 1,
-        Transparency = transparency or 0.35
+        Transparency = 0.35
     }, obj)
 end
 
-local function tween(obj, properties, duration)
-    TweenService:Create(
-        obj,
-        TweenInfo.new(duration or 0.2, Enum.EasingStyle.Quart),
-        properties
-    ):Play()
-end
-
-local function draggable(obj)
+local function drag(obj)
     local dragging = false
-    local dragStart
     local startPos
+    local startInput
     local dragInput
 
     obj.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
-            dragStart = input.Position
+            startInput = input.Position
             startPos = obj.Position
 
             input.Changed:Connect(function()
@@ -157,7 +152,7 @@ local function draggable(obj)
 
     UIS.InputChanged:Connect(function(input)
         if dragging and input == dragInput then
-            local delta = input.Position - dragStart
+            local delta = input.Position - startInput
             obj.Position = UDim2.new(
                 startPos.X.Scale,
                 startPos.X.Offset + delta.X,
@@ -169,239 +164,200 @@ local function draggable(obj)
 end
 
 -- LOGIN
-local login = create("Frame", {
-    Size = UDim2.fromOffset(310, 225),
-    Position = UDim2.new(0.5, -155, 0.5, -112),
-    BackgroundColor3 = Color3.fromRGB(13, 13, 18),
+local Login = create("Frame", {
+    Size = UDim2.fromOffset(290, 190),
+    Position = UDim2.new(0.5, -145, 0.5, -95),
+    BackgroundColor3 = Color3.fromRGB(15, 15, 21),
     BorderSizePixel = 0
-}, gui)
+}, GUI)
 
-corner(login, 15)
-stroke(login)
-draggable(login)
+round(Login)
+stroke(Login)
+drag(Login)
 
-create("Frame", {
-    Size = UDim2.new(1, 0, 0, 4),
-    BackgroundColor3 = accent(),
-    BorderSizePixel = 0
-}, login)
-
-local loginTitle = create("TextLabel", {
-    Size = UDim2.new(1, 0, 0, 55),
-    Position = UDim2.fromOffset(0, 15),
+create("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 45),
     BackgroundTransparency = 1,
     Text = "HARV HUB",
     TextColor3 = accent(),
-    TextSize = 27,
-    Font = Enum.Font.GothamBlack
-}, login)
+    TextSize = 25,
+    Font = Enum.Font.GothamBold
+}, Login)
 
 create("TextLabel", {
-    Size = UDim2.new(1, 0, 0, 22),
-    Position = UDim2.fromOffset(0, 65),
+    Size = UDim2.new(1, 0, 0, 20),
+    Position = UDim2.fromOffset(0, 38),
     BackgroundTransparency = 1,
-    Text = "PREMIUM ACCESS  •  MM2",
+    Text = "PREMIUM ACCESS • MM2",
     TextColor3 = Color3.fromRGB(145, 145, 155),
     TextSize = 10,
     Font = Enum.Font.GothamBold
-}, login)
+}, Login)
 
-local keyBox = create("TextBox", {
-    Size = UDim2.new(1, -40, 0, 42),
-    Position = UDim2.fromOffset(20, 105),
-    BackgroundColor3 = Color3.fromRGB(25, 25, 33),
+local KeyBox = create("TextBox", {
+    Size = UDim2.new(1, -30, 0, 38),
+    Position = UDim2.fromOffset(15, 65),
+    BackgroundColor3 = Color3.fromRGB(30, 30, 39),
     TextColor3 = Color3.new(1, 1, 1),
     PlaceholderText = "Digite sua key...",
-    PlaceholderColor3 = Color3.fromRGB(120, 120, 130),
     Text = "",
     TextSize = 13,
     Font = Enum.Font.Gotham,
     ClearTextOnFocus = false
-}, login)
+}, Login)
 
-corner(keyBox, 9)
-stroke(keyBox, Color3.fromRGB(55, 55, 65), 0.5)
+round(KeyBox)
 
-local verify = create("TextButton", {
-    Size = UDim2.new(1, -40, 0, 38),
-    Position = UDim2.fromOffset(20, 158),
+local Verify = create("TextButton", {
+    Size = UDim2.new(1, -30, 0, 35),
+    Position = UDim2.fromOffset(15, 112),
     BackgroundColor3 = accent(),
     Text = "VERIFICAR KEY",
     TextColor3 = Color3.new(1, 1, 1),
     TextSize = 12,
     Font = Enum.Font.GothamBold
-}, login)
+}, Login)
 
-corner(verify, 9)
+round(Verify)
 
-local loginStatus = create("TextLabel", {
-    Size = UDim2.new(1, -20, 0, 20),
-    Position = UDim2.fromOffset(10, 198),
+local Status = create("TextLabel", {
+    Size = UDim2.new(1, -20, 0, 25),
+    Position = UDim2.fromOffset(10, 155),
     BackgroundTransparency = 1,
-    Text = "Aguardando autenticação...",
-    TextColor3 = Color3.fromRGB(140, 140, 150),
-    TextSize = 10,
+    Text = "Aguardando key...",
+    TextColor3 = Color3.fromRGB(170, 170, 180),
+    TextSize = 11,
     Font = Enum.Font.Gotham
-}, login)
-
--- BOTÃO FLUTUANTE
-local float = create("TextButton", {
-    Size = UDim2.fromOffset(55, 55),
-    Position = UDim2.new(0, 20, 0.5, -27),
-    BackgroundColor3 = accent(),
-    Text = "H",
-    TextColor3 = Color3.new(1, 1, 1),
-    TextSize = 27,
-    Font = Enum.Font.GothamBlack,
-    BorderSizePixel = 0,
-    Visible = false
-}, gui)
-
-corner(float, 18)
-stroke(float, Color3.new(1, 1, 1), 0.7)
+}, Login)
 
 -- PAINEL PRINCIPAL
-local main = create("Frame", {
-    Size = UDim2.fromOffset(520, 340),
-    Position = UDim2.new(0.5, -260, 0.5, -170),
-    BackgroundColor3 = Color3.fromRGB(13, 13, 18),
+local Main = create("Frame", {
+    Size = UDim2.fromOffset(420, 300),
+    Position = UDim2.new(0.5, -210, 0.5, -150),
+    BackgroundColor3 = Color3.fromRGB(13, 13, 19),
     BorderSizePixel = 0,
     Visible = false
-}, gui)
+}, GUI)
 
-corner(main, 14)
-stroke(main)
-draggable(main)
+round(Main)
+stroke(Main)
+drag(Main)
 
--- BARRA SUPERIOR
-local top = create("Frame", {
+local Top = create("Frame", {
     Size = UDim2.new(1, 0, 0, 55),
-    BackgroundColor3 = Color3.fromRGB(19, 19, 26),
+    BackgroundColor3 = Color3.fromRGB(22, 22, 29),
     BorderSizePixel = 0
-}, main)
+}, Main)
 
-corner(top, 14)
+round(Top)
 
 create("TextLabel", {
-    Size = UDim2.fromOffset(210, 30),
-    Position = UDim2.fromOffset(17, 7),
+    Size = UDim2.new(1, -60, 0, 30),
+    Position = UDim2.fromOffset(15, 5),
     BackgroundTransparency = 1,
     Text = "HARV HUB",
     TextColor3 = accent(),
     TextSize = 21,
     Font = Enum.Font.GothamBlack,
     TextXAlignment = Enum.TextXAlignment.Left
-}, top)
+}, Top)
 
 create("TextLabel", {
-    Size = UDim2.fromOffset(200, 15),
-    Position = UDim2.fromOffset(18, 33),
+    Size = UDim2.new(1, -60, 0, 15),
+    Position = UDim2.fromOffset(16, 32),
     BackgroundTransparency = 1,
-    Text = "MURDER MYSTERY 2  •  V4.0",
-    TextColor3 = Color3.fromRGB(130, 130, 140),
+    Text = "MURDER MYSTERY 2 • V4.1",
+    TextColor3 = Color3.fromRGB(140, 140, 150),
     TextSize = 9,
     Font = Enum.Font.GothamBold,
     TextXAlignment = Enum.TextXAlignment.Left
-}, top)
+}, Top)
 
-local close = create("TextButton", {
-    Size = UDim2.fromOffset(34, 34),
-    Position = UDim2.new(1, -45, 0, 10),
-    BackgroundColor3 = Color3.fromRGB(45, 25, 30),
+local Close = create("TextButton", {
+    Size = UDim2.fromOffset(30, 30),
+    Position = UDim2.new(1, -40, 0, 12),
+    BackgroundColor3 = Color3.fromRGB(55, 25, 32),
     Text = "X",
     TextColor3 = accent(),
-    TextSize = 15,
+    TextSize = 14,
     Font = Enum.Font.GothamBold
-}, top)
+}, Top)
 
-corner(close, 9)
+round(Close)
 
-close.MouseButton1Click:Connect(function()
-    main.Visible = false
+Close.MouseButton1Click:Connect(function()
+    Main.Visible = false
 end)
 
 -- MENU LATERAL
-local sidebar = create("Frame", {
-    Size = UDim2.new(0, 145, 1, -70),
+local Sidebar = create("Frame", {
+    Size = UDim2.new(0, 125, 1, -70),
     Position = UDim2.fromOffset(10, 62),
-    BackgroundColor3 = Color3.fromRGB(18, 18, 24),
+    BackgroundColor3 = Color3.fromRGB(20, 20, 27),
     BorderSizePixel = 0
-}, main)
+}, Main)
 
-corner(sidebar, 10)
+round(Sidebar)
 
-local content = create("Frame", {
-    Size = UDim2.new(1, -170, 1, -75),
-    Position = UDim2.fromOffset(160, 65),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0
-}, main)
+local Content = create("Frame", {
+    Size = UDim2.new(1, -150, 1, -70),
+    Position = UDim2.fromOffset(140, 62),
+    BackgroundTransparency = 1
+}, Main)
 
-local pages = {}
-local selectedTab = nil
+local Pages = {}
+local ActiveTab
 
-local function makePage(name)
-    local page = create("Frame", {
-        Name = name,
+local function page(name)
+    local p = create("Frame", {
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
         Visible = false
-    }, content)
+    }, Content)
 
-    pages[name] = page
-    return page
+    Pages[name] = p
+    return p
 end
 
-local function makeTab(name, icon, order)
-    local button = create("TextButton", {
-        Size = UDim2.new(1, -14, 0, 39),
-        Position = UDim2.fromOffset(7, 10 + (order - 1) * 46),
-        BackgroundColor3 = Color3.fromRGB(27, 27, 35),
+local function tab(name, icon, order)
+    local b = create("TextButton", {
+        Size = UDim2.new(1, -12, 0, 38),
+        Position = UDim2.fromOffset(6, 8 + (order - 1) * 44),
+        BackgroundColor3 = Color3.fromRGB(31, 31, 40),
         Text = icon .. "  " .. name,
-        TextColor3 = Color3.fromRGB(170, 170, 180),
+        TextColor3 = Color3.fromRGB(190, 190, 200),
         TextSize = 11,
         Font = Enum.Font.GothamBold
-    }, sidebar)
+    }, Sidebar)
 
-    corner(button, 8)
+    round(b)
 
-    button.MouseButton1Click:Connect(function()
-        for pageName, page in pairs(pages) do
-            page.Visible = pageName == name
+    b.MouseButton1Click:Connect(function()
+        for n, p in pairs(Pages) do
+            p.Visible = n == name
         end
 
-        if selectedTab then
-            tween(selectedTab, {
-                BackgroundColor3 = Color3.fromRGB(27, 27, 35),
-                TextColor3 = Color3.fromRGB(170, 170, 180)
-            })
+        if ActiveTab then
+            ActiveTab.BackgroundColor3 = Color3.fromRGB(31, 31, 40)
         end
 
-        selectedTab = button
-        tween(button, {
-            BackgroundColor3 = accent(),
-            TextColor3 = Color3.new(1, 1, 1)
-        })
-
-        create -- keep page switching independent of controls
+        ActiveTab = b
+        b.BackgroundColor3 = accent()
     end)
-
-    return button
 end
 
-local home = makePage("Principal")
-local playerPage = makePage("Jogadores")
-local visual = makePage("Visual")
-local settings = makePage("Configurações")
-local about = makePage("Sobre")
+local Home = page("Principal")
+local PlayerPage = page("Jogadores")
+local Visual = page("Visual")
+local Settings = page("Configurações")
+local About = page("Sobre")
 
-makeTab("Principal", "⌂", 1)
-makeTab("Jogadores", "♙", 2)
-makeTab("Visual", "◈", 3)
-makeTab("Configurações", "⚙", 4)
-makeTab("Sobre", "★", 5)
+tab("Principal", "⌂", 1)
+tab("Jogadores", "♙", 2)
+tab("Visual", "◈", 3)
+tab("Config", "⚙", 4)
+tab("Sobre", "★", 5)
 
--- ELEMENTOS DE PÁGINA
 local function heading(parentObject, text, y)
     return create("TextLabel", {
         Size = UDim2.new(1, -10, 0, 30),
@@ -416,99 +372,102 @@ local function heading(parentObject, text, y)
 end
 
 local function info(parentObject, text, y)
-    return create("TextLabel", {
-        Size = UDim2.new(1, -10, 0, 42),
+    local obj = create("TextLabel", {
+        Size = UDim2.new(1, -10, 0, 55),
         Position = UDim2.fromOffset(5, y),
-        BackgroundColor3 = Color3.fromRGB(23, 23, 31),
+        BackgroundColor3 = Color3.fromRGB(25, 25, 33),
         Text = text,
         TextColor3 = Color3.fromRGB(185, 185, 195),
         TextSize = 11,
         Font = Enum.Font.Gotham,
         TextWrapped = true
     }, parentObject)
+
+    round(obj)
+    return obj
 end
 
-local function actionButton(parentObject, text, y, callback)
-    local button = create("TextButton", {
-        Size = UDim2.new(1, -10, 0, 38),
+local function button(parentObject, text, y, callback)
+    local b = create("TextButton", {
+        Size = UDim2.new(1, -10, 0, 36),
         Position = UDim2.fromOffset(5, y),
-        BackgroundColor3 = Color3.fromRGB(28, 28, 37),
+        BackgroundColor3 = Color3.fromRGB(32, 32, 42),
         Text = text,
         TextColor3 = Color3.new(1, 1, 1),
         TextSize = 11,
         Font = Enum.Font.GothamBold
     }, parentObject)
 
-    corner(button, 8)
-    button.MouseButton1Click:Connect(callback)
-    return button
+    round(b)
+    b.MouseButton1Click:Connect(callback)
+    return b
 end
 
 -- PRINCIPAL
-heading(home, "Bem-vindo ao HARV HUB!", 5)
-info(home, "Sua central de interface para Murder Mystery 2. Personalize o painel e consulte informações disponíveis.", 42)
+heading(Home, "Bem-vindo!", 5)
+info(Home, "HARV HUB V4.1 está ativo. Use as abas para acessar as opções do painel.", 40)
 
-actionButton(home, "ATUALIZAR LISTA DE JOGADORES", 100, function()
-    notify("Lista de jogadores atualizada!")
+button(Home, "ATUALIZAR JOGADORES", 105, function()
+    notify("Lista atualizada!")
 end)
 
-actionButton(home, "OCULTAR PAINEL", 148, function()
-    main.Visible = false
+button(Home, "FECHAR PAINEL", 150, function()
+    Main.Visible = false
 end)
 
--- JOGADORES
-heading(playerPage, "Jogadores na partida", 5)
+-- JOGADORES VISÍVEIS
+heading(PlayerPage, "Jogadores na partida", 5)
 
-local playerList = create("ScrollingFrame", {
-    Size = UDim2.new(1, -10, 1, -48),
-    Position = UDim2.fromOffset(5, 42),
-    BackgroundColor3 = Color3.fromRGB(20, 20, 27),
+local List = create("ScrollingFrame", {
+    Size = UDim2.new(1, -10, 1, -45),
+    Position = UDim2.fromOffset(5, 40),
+    BackgroundColor3 = Color3.fromRGB(23, 23, 30),
     BorderSizePixel = 0,
     ScrollBarThickness = 3,
     CanvasSize = UDim2.new()
-}, playerPage)
+}, PlayerPage)
 
-corner(playerList, 8)
+round(List)
 
-local playerLayout = create("UIListLayout", {
-    Padding = UDim.new(0, 5),
-    SortOrder = Enum.SortOrder.LayoutOrder
-}, playerList)
+local Layout = create("UIListLayout", {
+    Padding = UDim.new(0, 5)
+}, List)
 
-local function refreshPlayers()
-    for _, item in ipairs(playerList:GetChildren()) do
-        if item:IsA("TextLabel") then
-            item:Destroy()
+local function refresh()
+    for _, v in ipairs(List:GetChildren()) do
+        if v:IsA("TextLabel") then
+            v:Destroy()
         end
     end
 
     for _, plr in ipairs(Players:GetPlayers()) do
         local row = create("TextLabel", {
             Size = UDim2.new(1, -10, 0, 30),
-            BackgroundColor3 = Color3.fromRGB(34, 34, 43),
+            BackgroundColor3 = Color3.fromRGB(38, 38, 47),
             Text = "  " .. plr.DisplayName .. "  (@" .. plr.Name .. ")",
-            TextColor3 = Color3.fromRGB(225, 225, 230),
+            TextColor3 = Color3.new(1, 1, 1),
             TextSize = 10,
             Font = Enum.Font.Gotham,
             TextXAlignment = Enum.TextXAlignment.Left
-        }, playerList)
+        }, List)
 
-        corner(row, 6)
+        round(row)
     end
 
     task.wait()
-    playerList.CanvasSize = UDim2.fromOffset(0, playerLayout.AbsoluteContentSize.Y + 10)
+    List.CanvasSize = UDim2.fromOffset(0, Layout.AbsoluteContentSize.Y + 10)
 end
 
-refreshPlayers()
+refresh()
 
-Players.PlayerAdded:Connect(refreshPlayers)
-Players.PlayerRemoving:Connect(refreshPlayers)
+Players.PlayerAdded:Connect(refresh)
+Players.PlayerRemoving:Connect(refresh)
 
 -- VISUAL
-heading(visual, "Personalização visual", 5)
+heading(Visual, "Personalização", 5)
 
-local themeButton = actionButton(visual, "Tema: " .. Config.Theme, 45, function()
+local ThemeButton
+ThemeButton = button(Visual, "Tema: " .. Config.Theme, 45, function()
     if Config.Theme == "Red" then
         Config.Theme = "Blue"
     elseif Config.Theme == "Blue" then
@@ -517,96 +476,76 @@ local themeButton = actionButton(visual, "Tema: " .. Config.Theme, 45, function(
         Config.Theme = "Red"
     end
 
-    themeButton.Text = "Tema: " .. Config.Theme
-
-    loginTitle.TextColor3 = accent()
-    verify.BackgroundColor3 = accent()
-    float.BackgroundColor3 = accent()
-
+    ThemeButton.Text = "Tema: " .. Config.Theme
     saveConfig()
     notify("Tema alterado!")
 end)
 
-local transparencyButton = actionButton(
-    visual,
-    "Transparência: " .. Config.Transparency,
-    92,
-    function()
-        if Config.Transparency == 0 then
-            Config.Transparency = 0.2
-        elseif Config.Transparency == 0.2 then
-            Config.Transparency = 0.4
-        else
-            Config.Transparency = 0
-        end
-
-        main.BackgroundTransparency = Config.Transparency
-        login.BackgroundTransparency = Config.Transparency
-
-        transparencyButton.Text =
-            "Transparência: " .. Config.Transparency
-
-        saveConfig()
-    end
-)
-
 -- CONFIGURAÇÕES
-heading(settings, "Preferências", 5)
+heading(Settings, "Preferências", 5)
 
-local notificationButton = actionButton(
-    settings,
+local NotifyButton
+NotifyButton = button(
+    Settings,
     "Notificações: " .. (Config.Notifications and "ON" or "OFF"),
     45,
     function()
         Config.Notifications = not Config.Notifications
 
-        notificationButton.Text =
+        NotifyButton.Text =
             "Notificações: " ..
             (Config.Notifications and "ON" or "OFF")
 
         saveConfig()
-        notify("Preferências atualizadas!")
+        notify("Preferência atualizada!")
     end
 )
 
-actionButton(settings, "SALVAR CONFIGURAÇÕES", 92, function()
+button(Settings, "SALVAR CONFIGURAÇÕES", 90, function()
     saveConfig()
     notify("Configurações salvas!")
 end)
 
-actionButton(settings, "RECARREGAR LISTA DE JOGADORES", 139, function()
-    refreshPlayers()
-    notify("Lista atualizada!")
-end)
-
 -- SOBRE
-heading(about, "HARV HUB", 5)
-info(about, "Versão 4.0 Premium\nDesenvolvido para Murder Mystery 2.\nObrigado por usar o HARV HUB!", 45)
+heading(About, "HARV HUB", 5)
+info(About, "Versão 4.1 Premium\nCriado para Murder Mystery 2.\nObrigado por usar o HARV HUB!", 45)
 
--- ABRIR ABA INICIAL
-pages["Principal"].Visible = true
+Pages["Principal"].Visible = true
 
--- BOTÃO H
-local dragging = false
+-- BOTÃO FLUTUANTE H
+local Float = create("TextButton", {
+    Size = UDim2.fromOffset(55, 55),
+    Position = UDim2.new(0, 20, 0.5, -27),
+    BackgroundColor3 = accent(),
+    Text = "H",
+    TextColor3 = Color3.new(1, 1, 1),
+    TextSize = 26,
+    Font = Enum.Font.GothamBlack,
+    BorderSizePixel = 0,
+    Visible = false
+}, GUI)
+
+round(Float)
+stroke(Float)
+
+local moving = false
 local moved = false
-local dragStart
+local startInput
 local startPos
-local dragInput
 
-float.InputBegan:Connect(function(input)
+Float.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
     or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = true
+        moving = true
         moved = false
-        dragStart = input.Position
-        startPos = float.Position
-        dragInput = input
+        startInput = input.Position
+        startPos = Float.Position
 
         input.Changed:Connect(function()
             if input.UserInputState == Enum.UserInputState.End then
-                dragging = false
+                moving = false
                 if not moved then
-                    main.Visible = not main.Visible
+                    Main.Visible = not Main.Visible
                 end
             end
         end)
@@ -614,15 +553,15 @@ float.InputBegan:Connect(function(input)
 end)
 
 UIS.InputChanged:Connect(function(input)
-    if dragging and (
+    if moving and (
         input.UserInputType == Enum.UserInputType.MouseMovement
         or input.UserInputType == Enum.UserInputType.Touch
     ) then
-        local delta = input.Position - dragStart
+        local delta = input.Position - startInput
 
         if delta.Magnitude > 5 then
             moved = true
-            float.Position = UDim2.new(
+            Float.Position = UDim2.new(
                 startPos.X.Scale,
                 startPos.X.Offset + delta.X,
                 startPos.Y.Scale,
@@ -632,29 +571,31 @@ UIS.InputChanged:Connect(function(input)
     end
 end)
 
--- AUTENTICAÇÃO
+-- LOGIN
 local busy = false
 
-verify.MouseButton1Click:Connect(function()
+Verify.MouseButton1Click:Connect(function()
     if busy then return end
 
-    if keyBox.Text == "" then
-        loginStatus.Text = "Digite sua key!"
+    if KeyBox.Text == "" then
+        Status.Text = "Digite sua key!"
         return
     end
 
     local requestFunction =
-        (syn and syn.request) or http_request or request
+        (syn and syn.request) or
+        http_request or
+        request
 
     if not requestFunction then
-        loginStatus.Text = "HTTP indisponível neste executor."
+        Status.Text = "HTTP não disponível!"
         return
     end
 
     busy = true
-    loginStatus.Text = "Verificando sua key..."
+    Status.Text = "Verificando..."
 
-    local success, response = pcall(function()
+    local ok, response = pcall(function()
         return requestFunction({
             Url = SUPABASE_URL .. "/rest/v1/rpc/activate_harv_key",
             Method = "POST",
@@ -664,7 +605,7 @@ verify.MouseButton1Click:Connect(function()
                 ["Content-Type"] = "application/json"
             },
             Body = HttpService:JSONEncode({
-                p_key_code = keyBox.Text,
+                p_key_code = KeyBox.Text,
                 p_device_id = getDeviceId()
             })
         })
@@ -672,29 +613,25 @@ verify.MouseButton1Click:Connect(function()
 
     local result
 
-    if success and response then
+    if ok and response then
         pcall(function()
             result = HttpService:JSONDecode(response.Body)
         end)
     end
 
     if result == "OK" then
-        loginStatus.Text = "Acesso autorizado!"
-        tween(login, {BackgroundTransparency = 1}, 0.25)
-        task.wait(0.25)
-
-        login.Visible = false
-        float.Visible = true
-        main.Visible = true
-
+        Status.Text = "Acesso autorizado!"
+        Login.Visible = false
+        Float.Visible = true
+        Main.Visible = true
         notify("Bem-vindo ao HARV HUB!")
     elseif result == "DEVICE_USED" then
-        loginStatus.Text = "Key usada em outro dispositivo."
+        Status.Text = "Key vinculada a outro dispositivo."
     else
-        loginStatus.Text = "Key inválida ou erro de conexão."
+        Status.Text = "Key inválida ou erro de conexão."
     end
 
     busy = false
 end)
 
-print("HARV HUB V4.0 PREMIUM carregado!")
+print("HARV HUB V4.1 carregado!")
