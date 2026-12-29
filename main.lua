@@ -1,5 +1,13 @@
 
--- HARV HUB | KEY SYSTEM DEMO
+local HttpService = game:GetService("HttpService")
+
+local SUPABASE_URL = "https://ulgwrvydgjrctwrqqdkn.supabase.co"
+local SUPABASE_KEY = "sb_publishable_m_JfUxksdvDARaed6fSlwA_pAWLD8kB"
+
+local function getDeviceId()
+    local service = game:GetService("RbxAnalyticsService")
+    return service:GetClientId()
+end
 -- Validação local demonstrativa
 
 local Players = game:GetService("Players")
