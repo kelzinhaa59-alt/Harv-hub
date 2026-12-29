@@ -139,13 +139,61 @@ floatStroke.Thickness = 2
 floatStroke.Parent = Float
 
 Verify.MouseButton1Click:Connect(function()
-    if Input.Text == DEMO_KEY then
+    local requestFunction =
+        request or http_request or
+        (syn and syn.request)
+
+    if not requestFunction then
+        Status.Text = "Executor sem suporte HTTP!"
+        return
+    end
+
+    Status.Text = "Verificando key..."
+    Verify.Active = false
+
+    local success, response = pcall(function()
+        return requestFunction({
+            Url = SUPABASE_URL .. "/rest/v1/rpc/activate_harv_key",
+            Method = "POST",
+            Headers = {
+                ["apikey"] = SUPABASE_KEY,
+                ["Authorization"] = "Bearer " .. SUPABASE_KEY,
+                ["Content-Type"] = "application/json"
+            },
+            Body = HttpService:JSONEncode({
+                p_key_code = Input.Text,
+                p_device_id = getDeviceId()
+            })
+        })
+    end)
+
+    Verify.Active = true
+
+    if not success then
+        Status.Text = "Erro de conexão!"
+        warn(response)
+        return
+    end
+
+    local result
+    pcall(function()
+        result = HttpService:JSONDecode(response.Body)
+    end)
+
+    if result == "OK" then
         Status.Text = "KEY ACEITA!"
         Status.TextColor3 = Color3.fromRGB(50,255,100)
         task.wait(0.5)
         Login.Visible = false
         Float.Visible = true
+
+    elseif result == "DEVICE_USED" then
+        Status.Text = "KEY JÁ UTILIZADA!"
+
     else
+        Status.Text = "KEY INVÁLIDA!"
+    end
+end)
         Status.Text = "KEY INVALIDA!"
         Status.TextColor3 = Color3.fromRGB(255,50,50)
     end
