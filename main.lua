@@ -1,12 +1,13 @@
 
--- HARV HUB V5 | MM2
--- Login Supabase + 5 abas
+-- HARV HUB V6 | MM2
+-- Login Supabase + 5 abas + ESP visual
 -- Interface mobile | Arceus Neo
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local HttpService = game:GetService("HttpService")
 local RbxAnalyticsService = game:GetService("RbxAnalyticsService")
+local RunService = game:GetService("RunService")
 
 local Player = Players.LocalPlayer
 
@@ -45,16 +46,22 @@ GUI.Parent = Parent
 -- CORES
 local RED = Color3.fromRGB(220, 35, 55)
 local PURPLE = Color3.fromRGB(125, 75, 220)
+local GREEN = Color3.fromRGB(80, 220, 130)
 local DARK = Color3.fromRGB(12, 12, 16)
 local PANEL = Color3.fromRGB(22, 22, 28)
 local ITEM = Color3.fromRGB(32, 32, 40)
 local WHITE = Color3.fromRGB(245, 245, 245)
 local GRAY = Color3.fromRGB(155, 155, 165)
-local GREEN = Color3.fromRGB(80, 220, 130)
 
 local ACCENT = RED
 local compact = false
 local notificationsEnabled = true
+
+-- ESP
+local espEnabled = false
+local namesEnabled = true
+local distanceEnabled = true
+local espObjects = {}
 
 -- FUNÇÕES
 local function create(class, props, parent)
@@ -229,7 +236,7 @@ local Verify = makeButton(Login, "VERIFICAR KEY",
     UDim2.new(1, -30, 0, 35),
     UDim2.new(0, 15, 0, 133), RED)
 
-local LoginStatus = label(Login, "HARV HUB V5",
+local LoginStatus = label(Login, "HARV HUB V6",
     UDim2.new(1, -30, 0, 20),
     UDim2.new(0, 15, 0, 174), 10, GRAY)
 
@@ -346,7 +353,6 @@ local function tabButton(text, y, pageName)
     )
 
     b.TextSize = 10
-
     b.Activated:Connect(function()
         showPage(pageName)
     end)
@@ -379,6 +385,30 @@ local function pageButton(page, text, callback)
     return b
 end
 
+-- TEMAS
+local function setAccent(color)
+    ACCENT = color
+
+    for _, obj in ipairs(GUI:GetDescendants()) do
+        if obj:IsA("UIStroke") then
+            obj.Color = color
+        elseif obj:IsA("TextLabel") and (
+            obj.TextColor3 == RED or obj.TextColor3 == PURPLE
+            or obj.TextColor3 == GREEN
+        ) then
+            obj.TextColor3 = color
+        elseif obj:IsA("TextButton") and (
+            obj.BackgroundColor3 == RED or obj.BackgroundColor3 == PURPLE
+            or obj.BackgroundColor3 == GREEN
+        ) then
+            obj.BackgroundColor3 = color
+        end
+    end
+
+    Float.BackgroundColor3 = color
+    notify("CONFIGURAÇÕES", "Tema atualizado!")
+end
+
 -- ABA INÍCIO
 pageTitle(HomePage, "BEM-VINDO AO HARV HUB")
 
@@ -396,7 +426,7 @@ label(homeCard, "●  HARV HUB ATIVO",
     UDim2.new(1, -16, 0, 25),
     UDim2.new(0, 10, 0, 30), 12, GREEN)
 
-pageText(HomePage, "Versão 5.0 • Murder Mystery 2", 25, ACCENT)
+pageText(HomePage, "Versão 6.0 • Murder Mystery 2", 25, ACCENT)
 pageText(HomePage, "Escolha uma aba no menu lateral.", 30)
 
 pageButton(HomePage, "TESTAR NOTIFICAÇÃO", function()
@@ -447,40 +477,203 @@ Players.PlayerAdded:Connect(refreshPlayers)
 Players.PlayerRemoving:Connect(refreshPlayers)
 
 -- ABA VISUAL
-pageTitle(VisualPage, "PERSONALIZAÇÃO VISUAL")
-pageText(VisualPage, "Escolha a cor do seu HARV HUB.", 30)
+pageTitle(VisualPage, "ESP VISUAL")
+pageText(VisualPage, "Destaques de jogadores com linha de visão.", 34)
 
-local function setAccent(color)
-    ACCENT = color
+local espButton = pageButton(VisualPage, "ESP: OFF", function()
+    espEnabled = not espEnabled
+    espButton.Text = espEnabled and "ESP: ON" or "ESP: OFF"
+    notify("ESP", espEnabled and "ESP ativado!" or "ESP desativado!")
+end)
 
-    for _, obj in ipairs(GUI:GetDescendants()) do
-        if obj:IsA("UIStroke") then
-            obj.Color = color
-        elseif obj:IsA("TextLabel") and obj.TextColor3 == RED then
-            obj.TextColor3 = color
-        elseif obj:IsA("TextButton") and obj.BackgroundColor3 == RED then
-            obj.BackgroundColor3 = color
-        end
+local namesButton = pageButton(VisualPage, "NOMES: ON", function()
+    namesEnabled = not namesEnabled
+    namesButton.Text = namesEnabled and "NOMES: ON" or "NOMES: OFF"
+end)
+
+local distanceButton = pageButton(VisualPage, "DISTÂNCIA: ON", function()
+    distanceEnabled = not distanceEnabled
+    distanceButton.Text = distanceEnabled and "DISTÂNCIA: ON" or "DISTÂNCIA: OFF"
+end)
+
+pageText(VisualPage,
+    "Os papéis só podem ser identificados quando revelados pelo próprio jogo.",
+    48, GRAY)
+
+-- SISTEMA ESP
+local function clearESP(plr)
+    local data = espObjects[plr]
+    if data then
+        pcall(function()
+            data.highlight:Destroy()
+            data.billboard:Destroy()
+        end)
+        espObjects[plr] = nil
     end
-
-    Float.BackgroundColor3 = color
-    notify("VISUAL", "Tema atualizado!")
 end
 
-pageButton(VisualPage, "TEMA VERMELHO", function()
-    setAccent(RED)
-end)
+local function createESP(plr, character)
+    if plr == Player or not character then return end
 
-pageButton(VisualPage, "TEMA ROXO", function()
-    setAccent(PURPLE)
-end)
+    clearESP(plr)
 
-pageButton(VisualPage, "TEMA VERDE", function()
-    setAccent(GREEN)
+    local highlight = create("Highlight", {
+        Name = "HARV_VisibleHighlight",
+        FillColor = ACCENT,
+        OutlineColor = WHITE,
+        FillTransparency = 0.65,
+        OutlineTransparency = 0,
+        DepthMode = Enum.HighlightDepthMode.Occluded,
+        Enabled = false
+    }, character)
+
+    local head = character:FindFirstChild("Head")
+    if not head then
+        highlight:Destroy()
+        return
+    end
+
+    local billboard = create("BillboardGui", {
+        Name = "HARV_PlayerInfo",
+        Adornee = head,
+        Size = UDim2.new(0, 150, 0, 35),
+        StudsOffset = Vector3.new(0, 2.5, 0),
+        AlwaysOnTop = false,
+        Enabled = false
+    }, character)
+
+    local info = create("TextLabel", {
+        Size = UDim2.new(1, 0, 1, 0),
+        BackgroundTransparency = 1,
+        Text = "",
+        TextColor3 = WHITE,
+        TextStrokeTransparency = 0.25,
+        TextSize = 12,
+        Font = Enum.Font.GothamBold
+    }, billboard)
+
+    espObjects[plr] = {
+        highlight = highlight,
+        billboard = billboard,
+        info = info,
+        character = character
+    }
+end
+
+local function hasLineOfSight(character, targetPart)
+    local camera = workspace.CurrentCamera
+    local localCharacter = Player.Character
+
+    if not camera or not localCharacter or not targetPart then
+        return false
+    end
+
+    local originPart = localCharacter:FindFirstChild("Head")
+    if not originPart then return false end
+
+    local direction = targetPart.Position - originPart.Position
+
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {localCharacter}
+
+    local result = workspace:Raycast(
+        originPart.Position,
+        direction,
+        params
+    )
+
+    return result ~= nil and result.Instance:IsDescendantOf(character)
+end
+
+local function setupPlayer(plr)
+    if plr == Player then return end
+
+    if plr.Character then
+        createESP(plr, plr.Character)
+    end
+
+    plr.CharacterAdded:Connect(function(character)
+        task.wait(0.5)
+        if GUI.Parent then
+            createESP(plr, character)
+        end
+    end)
+end
+
+for _, plr in ipairs(Players:GetPlayers()) do
+    setupPlayer(plr)
+end
+
+Players.PlayerAdded:Connect(setupPlayer)
+Players.PlayerRemoving:Connect(clearESP)
+
+task.spawn(function()
+    while GUI.Parent do
+        task.wait(0.25)
+
+        for plr, data in pairs(espObjects) do
+            local character = data.character
+            local head = character and character:FindFirstChild("Head")
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+            local visible = false
+
+            if espEnabled and head and humanoid and humanoid.Health > 0 then
+                visible = hasLineOfSight(character, head)
+            end
+
+            data.highlight.Enabled = visible
+            data.highlight.FillColor = ACCENT
+            data.billboard.Enabled = visible
+
+            if visible then
+                local distance = 0
+                local myCharacter = Player.Character
+                local myRoot = myCharacter and myCharacter:FindFirstChild("HumanoidRootPart")
+                local targetRoot = character:FindFirstChild("HumanoidRootPart")
+
+                if myRoot and targetRoot then
+                    distance = math.floor((myRoot.Position - targetRoot.Position).Magnitude)
+                end
+
+                local text = ""
+
+                if namesEnabled then
+                    text = plr.DisplayName
+                end
+
+                if distanceEnabled then
+                    if text ~= "" then
+                        text = text .. " | "
+                    end
+                    text = text .. tostring(distance) .. "m"
+                end
+
+                data.info.Text = text
+                data.info.Visible = text ~= ""
+                data.info.TextColor3 = ACCENT
+            end
+        end
+    end
 end)
 
 -- ABA CONFIGURAÇÕES
 pageTitle(SettingsPage, "CONFIGURAÇÕES")
+
+pageText(SettingsPage, "COR DO PAINEL", 23, ACCENT)
+
+pageButton(SettingsPage, "TEMA VERMELHO", function()
+    setAccent(RED)
+end)
+
+pageButton(SettingsPage, "TEMA ROXO", function()
+    setAccent(PURPLE)
+end)
+
+pageButton(SettingsPage, "TEMA VERDE", function()
+    setAccent(GREEN)
+end)
 
 local compactButton
 compactButton = pageButton(SettingsPage, "TAMANHO: NORMAL", function()
@@ -519,7 +712,7 @@ end)
 pageTitle(AboutPage, "SOBRE O HARV HUB")
 
 pageText(AboutPage, "Nome: HARV HUB", 25, WHITE)
-pageText(AboutPage, "Versão: 5.0", 25, WHITE)
+pageText(AboutPage, "Versão: 6.0", 25, WHITE)
 pageText(AboutPage, "Jogo: Murder Mystery 2", 25, WHITE)
 pageText(AboutPage, "Interface feita para dispositivos móveis.", 45)
 pageText(AboutPage, "Obrigado por usar o HARV HUB!", 35, ACCENT)
@@ -568,63 +761,4 @@ local function validateKey()
             return httpRequest({
                 Url = SUPABASE_URL .. "/rest/v1/rpc/activate_harv_key",
                 Method = "POST",
-                Headers = {
-                    ["Content-Type"] = "application/json",
-                    ["apikey"] = SUPABASE_KEY,
-                    ["Authorization"] = "Bearer " .. SUPABASE_KEY
-                },
-                Body = HttpService:JSONEncode({
-                    p_key_code = key,
-                    p_device_id = DEVICE_ID
-                })
-            })
-        end)
-
-        checking = false
-        Verify.Text = "VERIFICAR KEY"
-
-        if not success or not response then
-            LoginStatus.Text = "Falha na conexão."
-            LoginStatus.TextColor3 = RED
-            return
-        end
-
-        local result = response.Body or ""
-
-        pcall(function()
-            result = HttpService:JSONDecode(result)
-        end)
-
-        if result == "OK" then
-            LoginStatus.Text = "KEY ACEITA!"
-            LoginStatus.TextColor3 = GREEN
-
-            task.wait(0.5)
-
-            Login.Visible = false
-            Main.Visible = true
-            Float.Visible = true
-
-            notify("HARV HUB", "Bem-vindo ao HARV HUB!")
-            print("HARV HUB V5 iniciado!")
-
-        elseif result == "DEVICE_USED" then
-            LoginStatus.Text = "Key usada em outro dispositivo."
-            LoginStatus.TextColor3 = RED
-
-        else
-            LoginStatus.Text = "Key inválida ou expirada."
-            LoginStatus.TextColor3 = RED
-        end
-    end)
-end
-
-Verify.Activated:Connect(validateKey)
-
-KeyBox.FocusLost:Connect(function(enterPressed)
-    if enterPressed then
-        validateKey()
-    end
-end)
-
-print("HARV HUB V5 carregado!")
+                
