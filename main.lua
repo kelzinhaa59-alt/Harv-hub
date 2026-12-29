@@ -1,25 +1,22 @@
 
 local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
 
 local SUPABASE_URL = "https://ulgwrvydgjrctwrqqdkn.supabase.co"
 local SUPABASE_KEY = "sb_publishable_m_JfUxksdvDARaed6fSlwA_pAWLD8kB"
 
-local function getDeviceId()
-    local service = game:GetService("RbxAnalyticsService")
-    return service:GetClientId()
-end
--- Validação local demonstrativa
-
-local Players = game:GetService("Players")
-local UIS = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 
-local DEMO_KEY = "HARV-123"
+local function getDeviceId()
+    return game:GetService("RbxAnalyticsService"):GetClientId()
+end
 
 local parent
 pcall(function()
     parent = gethui()
 end)
+
 if not parent then
     parent = player:WaitForChild("PlayerGui")
 end
@@ -51,11 +48,12 @@ local function label(parent, text, size, pos, color)
     return l
 end
 
--- Tela de key
+-- LOGIN
 local Login = Instance.new("Frame")
 Login.Size = UDim2.fromOffset(290, 190)
 Login.Position = UDim2.new(0.5, -145, 0.5, -95)
 Login.BackgroundColor3 = Color3.fromRGB(15,15,15)
+Login.Active = true
 Login.Parent = gui
 corner(Login, 12)
 
@@ -95,12 +93,13 @@ local Status = label(Login, "Aguardando key...",
     UDim2.new(1,-20,0,22), UDim2.new(0,10,0,153),
     Color3.fromRGB(200,200,200))
 
--- Painel principal
+-- PAINEL PRINCIPAL
 local Main = Instance.new("Frame")
 Main.Size = UDim2.fromOffset(300,230)
 Main.Position = UDim2.new(0.5,-150,0.5,-115)
 Main.BackgroundColor3 = Color3.fromRGB(13,13,13)
 Main.Visible = false
+Main.Active = true
 Main.Parent = gui
 corner(Main,12)
 
@@ -120,7 +119,7 @@ label(Main,"KEY DEMO | V1.0",
     UDim2.new(1,0,0,25),UDim2.new(0,0,1,-35),
     Color3.fromRGB(220,35,35))
 
--- Botão flutuante
+-- BOTÃO FLUTUANTE
 local Float = Instance.new("TextButton")
 Float.Size = UDim2.fromOffset(55,55)
 Float.Position = UDim2.new(0,20,0.45,0)
@@ -130,27 +129,54 @@ Float.TextColor3 = Color3.fromRGB(255,40,40)
 Float.TextSize = 28
 Float.Font = Enum.Font.GothamBold
 Float.Visible = false
+Float.Active = true
 Float.Parent = gui
 corner(Float,100)
-local function makeDraggable(obj)
-    local dragging = false
-    local dragStart, startPos
 
-    obj.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch
-        or input.UserInputType == Enum.UserInputType.MouseButton1 then
-            dragging = true
-            dragStart = input.Position
+local floatStroke = Instance.new("UIStroke")
+floatStroke.Color = Color3.fromRGB(220,25,25)
+floatStroke.Thickness = 2
+floatStroke.Parent = Float
+
+-- MOVIMENTAÇÃO
+local function makeDraggable(obj, onTap)
+    local dragInput
+    local dragStart
+    local startPos
+    local moved = false
+
+    UIS.InputBegan:Connect(function(input)
+        if not obj.Visible then return end
+
+        local isTouch = input.UserInputType == Enum.UserInputType.Touch
+        local isMouse = input.UserInputType == Enum.UserInputType.MouseButton1
+
+        if not isTouch and not isMouse then return end
+
+        local pos = input.Position
+        local absolute = obj.AbsolutePosition
+        local size = obj.AbsoluteSize
+
+        if pos.X >= absolute.X and pos.X <= absolute.X + size.X
+        and pos.Y >= absolute.Y and pos.Y <= absolute.Y + size.Y then
+            dragInput = input
+            dragStart = pos
             startPos = obj.Position
+            moved = false
         end
     end)
 
     UIS.InputChanged:Connect(function(input)
-        if dragging and (
-            input.UserInputType == Enum.UserInputType.Touch
-            or input.UserInputType == Enum.UserInputType.MouseMovement
-        ) then
+        if not dragInput then return end
+
+        if input == dragInput
+        or input.UserInputType == Enum.UserInputType.MouseMovement then
             local delta = input.Position - dragStart
+
+            if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
+                moved = true
+            end
+
             obj.Position = UDim2.new(
                 startPos.X.Scale, startPos.X.Offset + delta.X,
                 startPos.Y.Scale, startPos.Y.Offset + delta.Y
@@ -159,21 +185,33 @@ local function makeDraggable(obj)
     end)
 
     UIS.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch
-        or input.UserInputType == Enum.UserInputType.MouseButton1 then
-            dragging = false
+        if not dragInput then return end
+
+        local isTouchEnd = input == dragInput
+        local isMouseEnd =
+            dragInput.UserInputType == Enum.UserInputType.MouseButton1
+            and input.UserInputType == Enum.UserInputType.MouseButton1
+
+        if isTouchEnd or isMouseEnd then
+            if not moved and onTap then
+                onTap()
+            end
+
+            dragInput = nil
+            dragStart = nil
+            startPos = nil
         end
     end)
 end
 
 makeDraggable(Login)
 makeDraggable(Main)
-makeDraggable(Float)
-local floatStroke = Instance.new("UIStroke")
-floatStroke.Color = Color3.fromRGB(220,25,25)
-floatStroke.Thickness = 2
-floatStroke.Parent = Float
 
+makeDraggable(Float, function()
+    Main.Visible = not Main.Visible
+end)
+
+-- VERIFICAR KEY
 Verify.MouseButton1Click:Connect(function()
     local requestFunction =
         request or http_request or
@@ -229,11 +267,6 @@ Verify.MouseButton1Click:Connect(function()
     else
         Status.Text = "KEY INVÁLIDA!"
     end
-end)
-        
-
-Float.MouseButton1Click:Connect(function()
-    Main.Visible = not Main.Visible
 end)
 
 print("HARV HUB carregado!")
